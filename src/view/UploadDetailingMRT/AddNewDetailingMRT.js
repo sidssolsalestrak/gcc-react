@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import {
     Box,
@@ -8,6 +8,7 @@ import {
     Select,
     MenuItem,
     Button,
+    Radio,
     TextField,
     Typography,
     Dialog,
@@ -16,8 +17,10 @@ import {
     DialogActions,
     CircularProgress
 } from "@mui/material";
-import JSZip from "jszip";
+import { FaEdit, FaTrash, FaEye } from "react-icons/fa";
+import { jwtDecode } from "jwt-decode";
 import api from "../../services/api";
+import DataTable from "../../utils/dataTable";
 import Layout from "../../layout";
 import useToast from "../../utils/useToast";
 import ConfirmationDialog from "../../utils/confirmDialog";
@@ -26,12 +29,45 @@ import { downloadFile } from "../../utils/downloadFile";
 
 const FILE_FOLDER = `${process.env.REACT_APP_AWS_FOLDER_NAME}/assets/download`;
 
-function AddNewDetailingMRT() {
+const emptyMapForm = { map_id: 0, cat: 0, sub: 0, rep: 0, sort: -1 };
+
+const UPLOAD_SUB_IMG_URL = "/uploadDetSubImage";
+const DELETE_SUB_URL = "/deleteDetSub";
+
+// turns a stored path / url into a directly loadable url (no api call)
+const resolveFileUrl = (path) => {
+    const value = String(path || "").trim();
+    if (!value) return "";
+    if (/^(https?:)?\/\//i.test(value) || value.startsWith("blob:") || value.startsWith("data:")) return value;
+    const base = String(api.defaults.baseURL || "").replace(/\/+$/, "");
+    return `${base}/${value.replace(/^\/+/, "")}`;
+};
+
+function SubPreviewImage({ src, name, stamp }) {
+    const [failed, setFailed] = useState(false);
+
+    useEffect(() => {
+        setFailed(false);
+    }, [src, stamp]);
+
+    const url = resolveFileUrl(src);
+    if (!url || failed) {
+        return <Typography sx={{ fontSize: "12px", color: "text.secondary" }}>No image</Typography>;
+    }
+    const finalUrl = stamp ? `${url}${url.includes("?") ? "&" : "?"}v=${stamp}` : url;
+    return <img src={finalUrl} alt={name} style={{ height: 50 }} onError={() => setFailed(true)} />;
+}
+
+function AddNewDetailing() {
     const location = useLocation();
     const navigate = useNavigate();
     const params = useParams();
     const toast = useToast();
 
+    const isMrt = location.pathname.toLowerCase().includes("mrt");
+    const mode = isMrt ? 2 : 1;
+    const listPath = isMrt ? "/detailing/add_det_mrt" : "/detailing/add_det";
+    const formPath = isMrt ? "/detailing/add_new_detailing_mrt" : "/detailing/add_new_detailing";
     let decodedId = 0;
     try {
         decodedId = params.editId ? Number(atob(params.editId)) || 0 : 0;
@@ -39,6 +75,10 @@ function AddNewDetailingMRT() {
         decodedId = 0;
     }
 
+    // makes sure the auto preview (coming from the edetailing page) opens only once
+    const previewTriggered = useRef(false);
+
+    const [userType, setUserType] = useState(null);
     const [doctypeoptions, setDoctypeOptions] = useState([]);
     const [buisnessunitoption, setbuisnessunitoption] = useState([]);
     const [rangeOption, setRangeOption] = useState([]);
@@ -48,11 +88,66 @@ function AddNewDetailingMRT() {
     const [hiddenZip, setHiddenZip] = useState("");
     const [storedPdfName, setStoredPdfName] = useState("");
     const [previewOpen, setPreviewOpen] = useState(false);
-    const [previewLoading, setPreviewLoading] = useState(false);
     const [previewUrl, setPreviewUrl] = useState("");
     const [previewType, setPreviewType] = useState("");
     const [previewName, setPreviewName] = useState("");
-    const [mapViewData,setMapViewData] =useState([])
+
+    const [pageViewOpen, setPageViewOpen] = useState(false);
+    const [pageViewUrl, setPageViewUrl] = useState("");
+    const [pageViewTitle, setPageViewTitle] = useState("");
+
+    const [mapOpen, setMapOpen] = useState(false);
+    const [mapLoading, setMapLoading] = useState(false);
+    const [mapViewData, setMapViewData] = useState([]);
+    const [mapCatOptions, setMapCatOptions] = useState([]);
+    const [mapSubOptions, setMapSubOptions] = useState([]);
+    const [mapRepOptions, setMapRepOptions] = useState([]);
+    const [mapSortOptions, setMapSortOptions] = useState([]);
+    const [mapEditOrd, setMapEditOrd] = useState(null);
+    const [mapForm, setMapForm] = useState(emptyMapForm);
+
+    const [subList, setSubList] = useState([]);
+    const [subLoading, setSubLoading] = useState(false);
+    const [tempPages, setTempPages] = useState([]);
+    const [tempLoading, setTempLoading] = useState(false);
+    const [subUploadOpen, setSubUploadOpen] = useState(false);
+    const [subUploadId, setSubUploadId] = useState(0);
+    const [subImgFile, setSubImgFile] = useState(null);
+    const [storedFolder, setStoredFolder] = useState("");
+    const [imgStamp, setImgStamp] = useState(0);
+    const [selectedPages, setSelectedPages] = useState({}); // { [folder_name]: tempPageId }
+
+    // one row per sub folder, with all its html files inside
+    const pageGroups = useMemo(() => {
+        const map = new Map();
+        tempPages.forEach((p) => {
+            const key = p.folder_name || "";
+            if (!map.has(key)) {
+                map.set(key, {
+                    id: key,
+                    key,
+                    folder_name: key,
+                    main_folder_name: p.main_folder_name || "",
+                    files: []
+                });
+            }
+            map.get(key).files.push({ id: p.id, file_name: p.file_name });
+        });
+        return Array.from(map.values());
+    }, [tempPages]);
+
+    // first file is selected by default; keep the user's choice if it is still valid
+    useEffect(() => {
+        setSelectedPages((prev) => {
+            const next = {};
+            pageGroups.forEach((g) => {
+                const kept = g.files.some((f) => String(f.id) === String(prev[g.key]));
+                next[g.key] = kept ? prev[g.key] : g.files[0].id;
+            });
+            return next;
+        });
+    }, [pageGroups]);
+
     const [confirmationDialog, setConfirmationDialog] = useState({
         open: false,
         title: "",
@@ -95,15 +190,78 @@ function AddNewDetailingMRT() {
         fetchBuisnessunitData();
         fetchRangeOption();
         fetchRegData();
-    }, []);
+    }, [location.pathname]);
 
     useEffect(() => {
         if (decodedId > 0) fetchEditData();
+    }, [decodedId, location.pathname]);
+
+    // reset the "already auto-previewed" flag when a different detailing is opened
+    useEffect(() => {
+        previewTriggered.current = false;
     }, [decodedId]);
+
+    useEffect(() => {
+        const token = localStorage.getItem("session-token");
+        if (token) {
+            try {
+                const decoded = jwtDecode(token);
+                setUserType(decoded.user_type);
+            } catch (err) {
+                console.log(err);
+            }
+        }
+    }, []);
+
+    useEffect(() => {
+        if (!mapOpen || Number(mapForm.cat) === 0) {
+            setMapSubOptions([]);
+            return;
+        }
+        const fetchSub = async () => {
+            try {
+                const response = await api.post("/getDocSubCatData", { doc_cat_id: mapForm.cat, mode });
+                setMapSubOptions(Array.isArray(response.data.data) ? response.data.data : []);
+            } catch (err) {
+                console.log("sub cat err", err);
+            }
+        };
+        fetchSub();
+    }, [mapForm.cat, mapOpen]);
+
+    useEffect(() => {
+        if (!mapOpen || Number(mapForm.sub) === 0) {
+            setMapSortOptions([]);
+            return;
+        }
+        const fetchSort = async () => {
+            try {
+                const response = await api.post("/getMapSortOrder", {
+                    doc_cat_sub_id: mapForm.sub,
+                    rep_form_id: mode === 1 ? mapForm.rep : 0
+                });
+                const options = Array.isArray(response.data.data) ? response.data.data : [];
+                setMapSortOptions(options);
+                if (mapEditOrd !== null) {
+                    const target = Number(mapEditOrd) - 1.0001;
+                    const match = options.find(
+                        (o) =>
+                            Number(o.id) !== Number(mapForm.map_id) &&
+                            Math.abs(Number(o.ord_id) - target) < 0.00005
+                    );
+                    if (match) setMapForm((prev) => ({ ...prev, sort: Number(match.id) }));
+                    setMapEditOrd(null);
+                }
+            } catch (err) {
+                console.log("sort order err", err);
+            }
+        };
+        fetchSort();
+    }, [mapForm.sub, mapForm.rep, mapOpen]);
 
     const fetchEditData = async () => {
         try {
-            const response = await api.post("/getdoc_type_det", { id: decodedId, doc_type_id: 0 });
+            const response = await api.post("/getdoc_type_det", { id: isMrt ? 1 : 0, doc_type_id: 0 });
             const rows = Array.isArray(response.data.data) ? response.data.data : [];
             const row = rows.find((val) => Number(val.det_id) === decodedId);
             if (!row) {
@@ -129,6 +287,7 @@ function AddNewDetailingMRT() {
             });
             setHiddenZip(row.file_path || "");
             setStoredPdfName(row.file_name || "");
+            setStoredFolder(row.folder_name || "");
         } catch (err) {
             console.log("fetch edit data err", err);
             toast.error("something went wrong Try again!!");
@@ -137,7 +296,7 @@ function AddNewDetailingMRT() {
 
     const fetchCatTypeData = async () => {
         try {
-            const response = await api.post("/catData");
+            const response = await api.post("/catData", { mode });
             setDoctypeOptions(Array.isArray(response.data.data) ? response.data.data : []);
         } catch (err) {
             console.log("Cat type Error", err);
@@ -171,13 +330,7 @@ function AddNewDetailingMRT() {
         }
     };
 
-   const handlePreview = async () => {
-    try {
-        setPreviewOpen(true);
-        setPreviewLoading(true);
-        setPreviewUrl("");
-        setPreviewType("");
-
+    const handlePreview = () => {
         const mimeMap = {
             pdf: "application/pdf",
             png: "image/png",
@@ -187,42 +340,64 @@ function AddNewDetailingMRT() {
         };
 
         let name = "";
-        let data = null;
+        let url = "";
 
         if (form.file) {
+            // newly selected file: preview locally
             name = form.file.name;
-            data = form.file;
-        } else {
-            const res = await api.post(
-                "/previewDetailing",
-                { det_id: decodedId },
-                { responseType: "blob" }
-            );
-            name = decodeURIComponent(res.headers["x-file-name"] || "file");
-            data = res.data;
+            url = URL.createObjectURL(form.file);
+        } else if (hiddenZip) {
+            // stored file: open its url directly
+            const rawName = String(hiddenZip).split("?")[0].split("/").pop() || "file";
+            try {
+                name = decodeURIComponent(rawName);
+            } catch (err) {
+                name = rawName;
+            }
+            url = resolveFileUrl(hiddenZip);
+        }
+
+        if (!url) {
+            toast.error("Unable to preview the file");
+            return;
         }
 
         const ext = name.split(".").pop().toLowerCase();
-        const mime = mimeMap[ext] || "application/octet-stream";
-        const url = URL.createObjectURL(new Blob([data], { type: mime }));
-
         setPreviewName(name);
         setPreviewType(ext === "pdf" ? "pdf" : mimeMap[ext] ? "image" : "other");
         setPreviewUrl(url);
-    } catch (err) {
-        console.log("preview err", err);
-        toast.error("Unable to preview the file");
-        setPreviewOpen(false);
-    } finally {
-        setPreviewLoading(false);
-    }
+        setPreviewOpen(true);
     };
 
     const handleClosePreview = () => {
-        if (previewUrl) URL.revokeObjectURL(previewUrl);
+        if (previewUrl.startsWith("blob:")) URL.revokeObjectURL(previewUrl);
         setPreviewUrl("");
         setPreviewType("");
         setPreviewOpen(false);
+    };
+
+    const buildPageUrl = (folder, file) => {
+        const clean = `${String(folder || "").replace(/^Detailings\//, "")}/${String(file || "")}`
+            .split("/")
+            .filter(Boolean)
+            .map(encodeURIComponent)
+            .join("/");
+        return `${String(api.defaults.baseURL || "").replace(/\/+$/, "")}/detailing_preview/${clean}`;
+    };
+
+    const openPageView = (row) => {
+        setPageViewTitle(row.sub_name || "Preview");
+        setPageViewUrl(buildPageUrl(row.folder_new_name || row.folder_name, row.file_name));
+        setPageViewOpen(true);
+    };
+
+    const closePageView = () => {
+        setPageViewOpen(false);
+        setPageViewUrl("");
+    };
+
+    const closeConfirmationDialog = () => {
+        setConfirmationDialog((prev) => ({ ...prev, open: false }));
     };
 
     const handleConfirmSubmit = async () => {
@@ -246,14 +421,19 @@ function AddNewDetailingMRT() {
             fd.append("region", selectedRegIds.join(","));
             fd.append("reg_name", regName);
             fd.append("team", form.team);
+            fd.append("mode", mode);
             if (form.file) fd.append("file", form.file);
 
-            const response = await api.post("/addNewMRT", fd, {
-                headers: { "Content-Type": "multipart/form-data" }
-            });
+            const response = await api.post("/addNewDetailing", fd);
             if (response.data.status === 200) {
                 toast.success(response.data.message);
-                if (decodedId > 0) navigate(-1);
+                if (decodedId > 0) {
+                     
+                } else if (response.data.id) {
+                    navigate(`${formPath}/${btoa(String(response.data.id))}`, {
+                        replace: true,
+                    });
+                }
             } else {
                 toast.error(response.data.message);
             }
@@ -262,7 +442,7 @@ function AddNewDetailingMRT() {
             toast.error("something went wrong Try again!!");
         } finally {
             setModifyLoading(false);
-            setConfirmationDialog((prev) => ({ ...prev, open: false }));
+            closeConfirmationDialog();
         }
     };
 
@@ -292,36 +472,484 @@ function AddNewDetailingMRT() {
         }));
     };
 
-    const handleMapview=async()=>{
-        try{
-            let payload={
-                doc_id:decodedId
+    const handleDelete = async () => {
+        try {
+            setModifyLoading(true);
+            const response = await api.post("/delete_edet", { user_id: decodedId });
+            if (response.data.status === 200) {
+                toast.success(response.data.message);
+                navigate(listPath);
+            } else {
+                toast.error(response.data.message);
             }
-            let response=await api.post('/getDocMapData',payload)
-            let data=Array.isArray(response.data.data)? response.data.data:[]
-            setMapViewData(data)
+        } catch (err) {
+            console.log("delete err", err);
+            toast.error("something went wrong Try again!!");
+        } finally {
+            setModifyLoading(false);
+            closeConfirmationDialog();
         }
-        catch(err){
-            console.log("map view err",err)
+    };
+
+    const showDeleteConfirmation = () => {
+        setConfirmationDialog((prev) => ({
+            ...prev,
+            open: true,
+            title: "Confirmation",
+            message: "Are you sure you want Delete Detailing?",
+            confirmText: "OK",
+            cancelText: "Close",
+            confirmColor: "primary",
+            onConfirm: handleDelete
+        }));
+    };
+
+    const loadMapRows = async () => {
+        try {
+            setMapLoading(true);
+            const response = await api.post("/getDocMapData", { doc_id: decodedId, mode });
+            setMapViewData(Array.isArray(response.data.data) ? response.data.data : []);
+        } catch (err) {
+            console.log("map view err", err);
+            toast.error("something went wrong Try again!!");
+        } finally {
+            setMapLoading(false);
         }
-    }
+    };
+
+    const handleMapview = async () => {
+        setMapForm(emptyMapForm);
+        setMapEditOrd(null);
+        setMapViewData([]);
+        setMapOpen(true);
+        try {
+            const catRes = await api.post("/getDocCatData", { mode });
+            setMapCatOptions(Array.isArray(catRes.data.data) ? catRes.data.data : []);
+            if (mode === 1) {
+                const repRes = await api.post("/getRepFormData");
+                setMapRepOptions(Array.isArray(repRes.data.data) ? repRes.data.data : []);
+            }
+        } catch (err) {
+            console.log("map master err", err);
+        }
+        await loadMapRows();
+    };
+
+    useEffect(() => {
+        if (location.state?.openMap && decodedId > 0) {
+            handleMapview();
+            navigate(location.pathname, { replace: true, state: null });
+        }
+    }, [location.state?.openMap, decodedId]);
+
+    const handleCloseMap = () => {
+        setMapOpen(false);
+        setMapForm(emptyMapForm);
+        setMapEditOrd(null);
+    };
+
+    const handleMapEdit = (row) => {
+        setMapEditOrd(row.ord_id !== null && row.ord_id !== undefined ? row.ord_id : null);
+        setMapForm({
+            map_id: Number(row.map_id) || 0,
+            cat: Number(row.doc_cat_id) || 0,
+            sub: Number(row.doc_cat_sub_id) || 0,
+            rep: Number(row.rep_form_id) || 0,
+            sort: -1
+        });
+    };
+
+    const handleMapSave = () => {
+        if (Number(mapForm.cat) === 0 || Number(mapForm.sub) === 0) {
+            toast.error("Please fill all required fields");
+            return;
+        }
+        setConfirmationDialog((prev) => ({
+            ...prev,
+            open: true,
+            title: "Confirmation",
+            message: mapForm.map_id === 0
+                ? "Are you sure you want Add Mapping?"
+                : "Are you sure you want Update Mapping?",
+            confirmText: "Yes",
+            cancelText: "Cancel",
+            confirmColor: "primary",
+            onConfirm: async () => {
+                try {
+                    setModifyLoading(true);
+                    const response = await api.post("/addDocMapping", {
+                        doc_type_det_id: decodedId,
+                        hidden_map_id: mapForm.map_id,
+                        doc_cat_id: mapForm.cat,
+                        doc_cat_sub_id: mapForm.sub,
+                        rep_form_id: mode === 1 ? mapForm.rep : 0,
+                        ord_id: mapForm.sort
+                    });
+                    if (response.data.status === 200) {
+                        toast.success("Mapped Successfuly");
+                        setMapForm(emptyMapForm);
+                        setMapEditOrd(null);
+                        await loadMapRows();
+                    } else {
+                        toast.error("Unable to Map");
+                    }
+                } catch (err) {
+                    console.log("map save err", err);
+                    toast.error("Unable to Map. Please Contact Admin!!");
+                } finally {
+                    setModifyLoading(false);
+                    closeConfirmationDialog();
+                }
+            }
+        }));
+    };
+
+    const showMapDeleteConfirmation = (row) => {
+        setConfirmationDialog((prev) => ({
+            ...prev,
+            open: true,
+            title: "Confirmation",
+            message: "Are you sure you want Delete Mapping?",
+            confirmText: "Yes",
+            cancelText: "Cancel",
+            confirmColor: "primary",
+            onConfirm: async () => {
+                try {
+                    setModifyLoading(true);
+                    const response = await api.post("/deleteDocMapping", { sub_id: row.map_id });
+                    if (response.data.status === 200) {
+                        toast.success("Deleted Successfuly");
+                        setMapForm(emptyMapForm);
+                        setMapEditOrd(null);
+                        await loadMapRows();
+                    } else {
+                        toast.error("Unable to Delete");
+                    }
+                } catch (err) {
+                    console.log("map delete err", err);
+                    toast.error("Unable to Delete. Please Contact Admin!!");
+                } finally {
+                    setModifyLoading(false);
+                    closeConfirmationDialog();
+                }
+            }
+        }));
+    };
+
+    const Documentdetcol = [
+        { field: "doc_cat_name", headerName: "Category" },
+        { field: "doc_sub_name", headerName: "Sub Category" },
+        ...(mode === 1 ? [{ field: "rep_desc", headerName: "Report Form" }] : []),
+        {
+            field: "",
+            headerName: "Action",
+            renderCell: ({ row }) => (
+                <div style={{ display: "flex", gap: 12 }}>
+                    <div className="editBtn actionBtn">
+                        <FaEdit style={{ cursor: "pointer" }} onClick={() => handleMapEdit(row)} />
+                    </div>
+                    {Number(userType) === 2 && (
+                        <div className="dltBtn actionBtn">
+                            <FaTrash
+                                style={{ cursor: "pointer", color: "red" }}
+                                onClick={() => showMapDeleteConfirmation(row)}
+                            />
+                        </div>
+                    )}
+                </div>
+            )
+        }
+    ];
+
+    const fetchSubList = async () => {
+        if (decodedId <= 0) return;
+        try {
+            setSubLoading(true);
+            const response = await api.post("/getDocTypeDetSub", { id: decodedId });
+            const rows = Array.isArray(response.data.data) ? response.data.data : [];
+            setSubList(rows.map((r, i) => ({ ...r, sl: i + 1 })));
+        } catch (err) {
+            console.log("det sub err", err);
+            toast.error("something went wrong Try again!!");
+        } finally {
+            setSubLoading(false);
+        }
+    };
+
+    const fetchTempPages = async () => {
+        if (decodedId <= 0) return;
+        try {
+            setTempLoading(true);
+            const response = await api.post("/getTempData", { id: decodedId });
+            const rows = Array.isArray(response.data.data) ? response.data.data : [];
+            setTempPages(rows);
+        } catch (err) {
+            console.log("get temporary pages error", err);
+            toast.error("Unable to load extracted HTML pages");
+        } finally {
+            setTempLoading(false);
+        }
+    };
+
+    const saveAllPages = async () => {
+        const ids = pageGroups.map((g) => Number(selectedPages[g.key])).filter(Boolean);
+        if (ids.length === 0) {
+            toast.error("No HTML pages to add");
+            return;
+        }
+        try {
+            setModifyLoading(true);
+            const response = await api.post("/detailingSubAdd", { det_id: decodedId, ids });
+            if (response.data.status === 200) {
+                toast.success(response.data.message || "Updated Successfuly");
+                await fetchTempPages();
+                await fetchSubList();
+            } else {
+                toast.error(response.data.message || "Unable to Update");
+            }
+        } catch (err) {
+            console.log("save pages error", err);
+            toast.error("Unable to Update. Please Contact Admin!!");
+        } finally {
+            setModifyLoading(false);
+        }
+    };
+
+    const showTempDeleteConfirmation = (group) => {
+        setConfirmationDialog((prev) => ({
+            ...prev,
+            open: true,
+            title: "Confirmation",
+            message: "Are you sure you want Delete?",
+            confirmText: "Yes",
+            cancelText: "Cancel",
+            confirmColor: "primary",
+            onConfirm: async () => {
+                try {
+                    setModifyLoading(true);
+                    const response = await api.post("/deleteTempSub", {
+                        det_id: decodedId,
+                        ids: group.files.map((f) => Number(f.id))
+                    });
+                    if (response.data.status === 200) {
+                        toast.success(response.data.message || "Deleted Successfuly");
+                    } else {
+                        toast.error(response.data.message || "Unable to Delete");
+                    }
+                    await fetchTempPages();
+                } catch (err) {
+                    console.log("temp delete err", err);
+                    toast.error("Unable to Delete. Please Contact Admin!!");
+                } finally {
+                    setModifyLoading(false);
+                    closeConfirmationDialog();
+                }
+            }
+        }));
+    };
+
+    const tempPageColumns = [
+        { field: "main_folder_name", headerName: "Folder Name" },
+        { field: "folder_name", headerName: "Sub Folder Name" },
+        {
+            field: "files",
+            headerName: "Files",
+            renderCell: ({ row }) => (
+                <span style={{ display: "inline-flex", flexWrap: "wrap", gap: 3 }}>
+                    {row.files.map((f) => (
+                        <span key={f.id} style={{ display: "inline-flex", alignItems: "center" }}>
+                            {f.file_name}
+                            <Radio
+                                size="small"
+                                disabled={row.files.length === 1}
+                                checked={String(selectedPages[row.key]) === String(f.id)}
+                                onChange={() => setSelectedPages((p) => ({ ...p, [row.key]: f.id }))}
+                            />
+                        </span>
+                    ))}
+                </span>
+            )
+        },
+        {
+            field: "",
+            headerName: "",
+            renderCell: ({ row }) => (
+                <div className="dltBtn actionBtn">
+                    <FaTrash style={{ cursor: "pointer", color: "red" }} onClick={() => showTempDeleteConfirmation(row)} />
+                </div>
+            )
+        }
+    ];
+
+    useEffect(() => {
+        if (decodedId > 0 && Number(form.type) === 1) fetchSubList();
+        else setSubList([]);
+    }, [decodedId, form.type]);
+
+    useEffect(() => {
+        if (decodedId > 0 && Number(form.type) === 1) fetchTempPages();
+        else setTempPages([]);
+    }, [decodedId, form.type]);
+
+    const openSubUpload = (row) => {
+        setSubUploadId(row.id);
+        setSubImgFile(null);
+        setSubUploadOpen(true);
+    };
+
+    const closeSubUpload = () => {
+        setSubUploadOpen(false);
+        setSubImgFile(null);
+    };
+
+    const handleSubImgUpload = async () => {
+        if (!subImgFile) {
+            toast.error("Please select an image");
+            return;
+        }
+        try {
+            setModifyLoading(true);
+            const fd = new FormData();
+            fd.append("id", subUploadId);
+            fd.append("file", subImgFile);
+            const response = await api.post(UPLOAD_SUB_IMG_URL, fd, {
+                headers: { "Content-Type": "multipart/form-data" }
+            });
+            if (response.data.status === 200) {
+                toast.success(response.data.message || "Uploaded Successfuly");
+                setImgStamp(Date.now());
+                closeSubUpload();
+                await fetchSubList();
+            } else {
+                toast.error(response.data.message || "Unable to Upload");
+            }
+        } catch (err) {
+            console.log("sub img upload err", err);
+            toast.error("something went wrong Try again!!");
+        } finally {
+            setModifyLoading(false);
+        }
+    };
+
+    const showSubDeleteConfirmation = (row) => {
+        setConfirmationDialog((prev) => ({
+            ...prev,
+            open: true,
+            title: "Confirmation",
+            message: "Are you sure you want Delete?",
+            confirmText: "Yes",
+            cancelText: "Cancel",
+            confirmColor: "primary",
+            onConfirm: async () => {
+                try {
+                    setModifyLoading(true);
+                    const response = await api.post(DELETE_SUB_URL, { id: row.id });
+                    if (response.data.status === 200) {
+                        toast.success(response.data.message || "Deleted Successfuly");
+                        await fetchSubList();
+                    } else {
+                        toast.error(response.data.message || "Unable to Delete");
+                    }
+                } catch (err) {
+                    console.log("sub delete err", err);
+                    toast.error("something went wrong Try again!!");
+                } finally {
+                    setModifyLoading(false);
+                    closeConfirmationDialog();
+                }
+            }
+        }));
+    };
+
+    const detailingPreviewcolumn = [
+        { field: "sl", headerName: "#" },
+        { field: "sub_name", headerName: "Sub Name" },
+        { field: "folder_name", headerName: "Folder" },
+        { field: "file_name", headerName: "File" },
+        {
+            field: "sub_img",
+            headerName: "Preview Image",
+            renderCell: ({ row }) => (
+                <SubPreviewImage src={row.sub_img} name={row.sub_name} stamp={imgStamp} />
+            )
+        },
+        {
+            field: "",
+            headerName: "Action",
+            renderCell: ({ row }) => (
+                <div style={{ display: "flex", gap: 12 }}>
+                    <div className="actionBtn">
+                        <FaEye style={{ cursor: "pointer" }} onClick={() => openPageView(row)} />
+                    </div>
+                    <div className="editBtn actionBtn">
+                        <FaEdit style={{ cursor: "pointer" }} onClick={() => openSubUpload(row)} />
+                    </div>
+                    {Number(userType) === 2 && (
+                        <div className="dltBtn actionBtn">
+                            <FaTrash
+                                style={{ cursor: "pointer", color: "red" }}
+                                onClick={() => showSubDeleteConfirmation(row)}
+                            />
+                        </div>
+                    )}
+                </div>
+            )
+        }
+    ];
 
     const storedFileName = hiddenZip ? hiddenZip.split("/").pop() : "";
-    const canPreview = Number(form.type) !== 1 && (!!form.file || (decodedId > 0 && !!hiddenZip));
+    const canViewPage =
+        Number(form.type) === 1 && decodedId > 0 && !form.file && !!storedFolder && !!storedPdfName;
+    const canPreview =
+        canViewPage ||
+        (Number(form.type) !== 1 && (!!form.file || (decodedId > 0 && !!hiddenZip)));
+
+    const handleViewDetailing = () => {
+        if (Number(form.type) === 1) {
+            setPageViewTitle(form.title || "Preview");
+            setPageViewUrl(buildPageUrl(storedFolder, storedPdfName));
+            setPageViewOpen(true);
+        } else {
+            handlePreview();
+        }
+    };
+
+    // Auto-open the preview when navigated from the edetailing page
+    // (navigate(path, { state: { openPreview: true } }))
+    useEffect(() => {
+        if (!location.state?.openPreview || decodedId <= 0) return;
+        if (previewTriggered.current) return;
+
+        // wait until fetchEditData has filled the form
+        if (Number(form.type) === 0) return;
+
+        // zip / HTML type needs folder + file name before it can be viewed
+        if (Number(form.type) === 1 && (!storedFolder || !storedPdfName)) return;
+
+        previewTriggered.current = true;
+        handleViewDetailing();
+
+        // clear the flag so refresh / back does not reopen the preview
+        navigate(location.pathname, { replace: true, state: null });
+    }, [location.state?.openPreview, decodedId, form.type, storedFolder, storedPdfName]);
+
+    // HTML detailing with extracted pages waiting to be added: show only that section.
+    // Once they are added (no temp pages left) the form + "Detailing Preview Images" show together.
+    const previewOnly = Number(form.type) === 1 && decodedId > 0 && tempPages.length > 0;
 
     return (
         <Layout
             breadcrumb={[
                 { label: "Home", path: "/" },
-                { label: "Detailing", path: location.pathname },
-                { label: "Upload Detailing", path: location.pathname },
+                { label: "Detailing", path: listPath },
+                { label: "Upload Detailing", path: listPath },
                 { label: decodedId > 0 ? "Edit Detailing" : "Upload New Detailing", path: location.pathname }
             ]}
         >
             <Box p={2} sx={{ borderRadius: 1 }} display="flex" flexDirection="column" gap={2}>
                 <Box sx={{ display: "flex", flexDirection: "row", justifyContent: "space-between" }}>
-                    <h1 className="mainTitle">Upload Detailing</h1>
-                    <Button size="small" variant="contained" onClick={() => navigate(-1)}>
+                    <h1 className="mainTitle">{previewOnly?'Detailing Master - Document Previews':'Upload Detailing'}</h1>
+                    <Button size="small" variant="contained" onClick={() => navigate(listPath)}>
                         Back
                     </Button>
                 </Box>
@@ -333,7 +961,8 @@ function AddNewDetailingMRT() {
                         background: "#fff",
                         borderRadius: "10px",
                         boxShadow: "0 1px 3px rgba(0,0,0,0.07), 0 4px 12px rgba(0,0,0,0.04)",
-                        padding: "16px 18px"
+                        padding: "16px 18px",
+                        ...(previewOnly && { display: "none" })
                     }}
                 >
                     <Grid size={{ xs: 12, md: 3, lg: 3 }}>
@@ -465,7 +1094,7 @@ function AddNewDetailingMRT() {
                             )}
                             {canPreview && (
                                 <Typography
-                                    onClick={handlePreview}
+                                    onClick={handleViewDetailing}
                                     sx={{
                                         fontSize: "12px",
                                         textDecoration: "underline",
@@ -480,46 +1109,137 @@ function AddNewDetailingMRT() {
                     </Grid>
 
                     <Grid size={{ xs: 12 }}>
-                        <Box sx={{display:'flex',flexDirection:'row',gap:2}}>
-                        <Button size="small" variant="contained" onClick={handleSubmit}>
-                            {decodedId > 0 ? "Update" : "Add"}
-                        </Button>
-                        {decodedId>0 && (
-                       <Button size="small" variant="contained" sx={{backgroundColor:'green'}} >
-                        Map
-                        </Button>
-                        )}
-                        {decodedId>0 && (
-                         <Button size="small" variant="contained" sx={{backgroundColor:'red'}}>
-                            Delete
-                         </Button>
-                        )}
+                        <Box sx={{ display: "flex", flexDirection: "row", gap: 2 }}>
+                            <Button size="small" variant="contained" onClick={handleSubmit}>
+                                {decodedId > 0 ? "Update" : "Add"}
+                            </Button>
+                            {decodedId > 0 && (
+                                <Button
+                                    size="small"
+                                    variant="contained"
+                                    sx={{ backgroundColor: "green" }}
+                                    onClick={handleMapview}
+                                >
+                                    Map
+                                </Button>
+                            )}
+                            {decodedId > 0 && (
+                                <Button size="small" variant="contained" sx={{ backgroundColor: "red" }} onClick={showDeleteConfirmation}>
+                                    Delete
+                                </Button>
+                            )}
                         </Box>
                     </Grid>
                 </Grid>
             </Box>
 
-            <Dialog open={previewOpen} onClose={handleClosePreview} maxWidth="lg" fullWidth>
-                <DialogTitle>{previewName || "Preview"}</DialogTitle>
-                <DialogContent dividers sx={{ height: "75vh", p: 0 }}>
-                    {previewLoading && (
-                        <Box sx={{ display: "flex", justifyContent: "center", alignItems: "center", height: "100%" }}>
+            {previewOnly && tempLoading && (
+                <Box sx={{ display: "flex", justifyContent: "center", p: 3 }}>
+                    <CircularProgress />
+                </Box>
+            )}
+
+            {Number(form.type) === 1 && decodedId > 0 && !tempLoading && tempPages.length > 0 && (
+                <Box px={2} pb={2} display="flex" flexDirection="column" gap={1}>
+                    <DataTable
+                        sx={{
+                            background: "#fff",
+                            borderRadius: "10px",
+                            boxShadow: "0 1px 3px rgba(0,0,0,0.07), 0 4px 12px rgba(0,0,0,0.04)"
+                        }}
+                        data={pageGroups}
+                        columns={tempPageColumns}
+                    />
+                    <Box>
+                        <Button
+                            size="small"
+                            variant="contained"
+                            color="success"
+                            disabled={modifyLoading}
+                            onClick={saveAllPages}
+                        >
+                            Add
+                        </Button>
+                    </Box>
+                </Box>
+            )}
+
+            {Number(form.type) === 1 && decodedId > 0 && !tempLoading && tempPages.length === 0 && (
+                <Box px={2} pb={2} display="flex" flexDirection="column" gap={1}>
+                    <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                        <Typography variant="h6">Detailing Preview Images</Typography>
+                    </Box>
+                    {subLoading ? (
+                        <Box sx={{ display: "flex", justifyContent: "center", p: 3 }}>
                             <CircularProgress />
                         </Box>
+                    ) : (
+                        <DataTable
+                            sx={{
+                                background: "#fff",
+                                borderRadius: "10px",
+                                boxShadow: "0 1px 3px rgba(0,0,0,0.07), 0 4px 12px rgba(0,0,0,0.04)"
+                            }}
+                            data={subList}
+                            columns={detailingPreviewcolumn}
+                        />
                     )}
-                    {!previewLoading && previewType === "pdf" && (
+                </Box>
+            )}
+
+            <Dialog open={pageViewOpen} onClose={closePageView} maxWidth="xl" fullWidth>
+                <DialogTitle>{pageViewTitle}</DialogTitle>
+                <DialogContent dividers sx={{ height: "80vh", p: 0, overflow: "hidden" }}>
+                    {pageViewUrl && (
+                        <iframe
+                            title="detailing-page"
+                            src={pageViewUrl}
+                            style={{ width: "100%", height: "100%", border: "none", display: "block" }}
+                        />
+                    )}
+                </DialogContent>
+                <DialogActions>
+                    <Button variant="contained" color="error" onClick={closePageView}>
+                        Close
+                    </Button>
+                </DialogActions>
+            </Dialog>
+
+            <Dialog open={subUploadOpen} onClose={closeSubUpload} maxWidth="sm" fullWidth>
+                <DialogTitle>Upload Preview Image</DialogTitle>
+                <DialogContent dividers>
+                    <input
+                        type="file"
+                        accept="image/*"
+                        onChange={(e) => setSubImgFile(e.target.files[0] || null)}
+                    />
+                </DialogContent>
+                <DialogActions>
+                    <Button variant="contained" disabled={modifyLoading} onClick={handleSubImgUpload}>
+                        Upload
+                    </Button>
+                    <Button variant="contained" color="error" onClick={closeSubUpload}>
+                        Close
+                    </Button>
+                </DialogActions>
+            </Dialog>
+
+            <Dialog open={previewOpen} onClose={handleClosePreview} maxWidth="lg" fullWidth>
+                <DialogTitle>{previewName || "Preview"}</DialogTitle>
+                <DialogContent dividers sx={{ height: "75vh", p: 0, overflow: "hidden" }}>
+                    {previewType === "pdf" && (
                         <iframe
                             title="preview"
                             src={previewUrl}
-                            style={{ width: "100%", height: "100%", border: "none" }}
+                            style={{ width: "100%", height: "100%", border: "none", display: "block" }}
                         />
                     )}
-                    {!previewLoading && previewType === "image" && (
-                        <Box sx={{ display: "flex", justifyContent: "center", p: 2 }}>
+                    {previewType === "image" && (
+                        <Box sx={{ display: "flex", justifyContent: "center", p: 2, height: "100%", overflow: "auto" }}>
                             <img src={previewUrl} alt={previewName} style={{ maxWidth: "100%", maxHeight: "70vh" }} />
                         </Box>
                     )}
-                    {!previewLoading && previewType === "other" && (
+                    {previewType === "other" && (
                         <Box sx={{ p: 3 }}>
                             <Typography>Preview is not available for this file type. Please download it instead.</Typography>
                         </Box>
@@ -532,9 +1252,135 @@ function AddNewDetailingMRT() {
                 </DialogActions>
             </Dialog>
 
+            <Dialog
+                open={mapOpen}
+                onClose={handleCloseMap}
+                PaperProps={{ sx: { position: "absolute", top: 2 } }}
+                maxWidth="lg"
+                fullWidth
+            >
+                <DialogTitle>Document Detailing Mapping</DialogTitle>
+                <DialogContent dividers>
+                    <Grid container spacing={2} sx={{ mb: 2, mt: 0 }}>
+                        <Grid size={{ xs: 12, md: 3 }}>
+                            <FormControl fullWidth size="small">
+                                <InputLabel id="mapcat">Document Category *</InputLabel>
+                                <Select
+                                    labelId="mapcat"
+                                    label="Document Category *"
+                                    value={mapForm.cat}
+                                    onChange={(e) =>
+                                        setMapForm((prev) => ({ ...prev, cat: e.target.value, sub: 0, sort: -1 }))
+                                    }
+                                >
+                                    <MenuItem value={0}>Select Document Category</MenuItem>
+                                    {mapCatOptions.map((val) => (
+                                        <MenuItem value={val.id} key={val.id}>{val.doc_cat_name}</MenuItem>
+                                    ))}
+                                </Select>
+                            </FormControl>
+                        </Grid>
+
+                        <Grid size={{ xs: 12, md: 3 }}>
+                            <FormControl fullWidth size="small">
+                                <InputLabel id="mapsub">Document Sub Category *</InputLabel>
+                                <Select
+                                    labelId="mapsub"
+                                    label="Document Sub Category *"
+                                    value={mapForm.sub}
+                                    onChange={(e) => setMapForm((prev) => ({ ...prev, sub: e.target.value, sort: -1 }))}
+                                >
+                                    <MenuItem value={0}>Select Document Sub Category</MenuItem>
+                                    {mapSubOptions.map((val) => (
+                                        <MenuItem value={val.id} key={val.id}>{val.doc_sub_name}</MenuItem>
+                                    ))}
+                                </Select>
+                            </FormControl>
+                        </Grid>
+
+                        {mode === 1 && (
+                            <Grid size={{ xs: 12, md: 3 }}>
+                                <FormControl fullWidth size="small">
+                                    <InputLabel id="maprep">Report Form</InputLabel>
+                                    <Select
+                                        labelId="maprep"
+                                        label="Report Form"
+                                        value={mapForm.rep}
+                                        onChange={(e) => setMapForm((prev) => ({ ...prev, rep: e.target.value, sort: -1 }))}
+                                    >
+                                        <MenuItem value={0}>Select Report Form</MenuItem>
+                                        {mapRepOptions.map((val) => (
+                                            <MenuItem value={val.Id} key={val.Id}>{val.rep_desc}</MenuItem>
+                                        ))}
+                                    </Select>
+                                </FormControl>
+                            </Grid>
+                        )}
+
+                        <Grid size={{ xs: 12, md: 3 }}>
+                            <FormControl fullWidth size="small">
+                                <InputLabel id="mapsort">Sorting Order</InputLabel>
+                                <Select
+                                    labelId="mapsort"
+                                    label="Sorting Order"
+                                    value={mapForm.sort}
+                                    onChange={(e) => setMapForm((prev) => ({ ...prev, sort: e.target.value }))}
+                                >
+                                    <MenuItem value={-1}>Sorting Order</MenuItem>
+                                    {mapSortOptions.map((val) => (
+                                        <MenuItem value={Number(val.id)} key={val.id}>
+                                            {Number(val.dn_ord_id)} - {val.doc_sub_name}
+                                        </MenuItem>
+                                    ))}
+                                </Select>
+                            </FormControl>
+                        </Grid>
+
+                        <Grid size={12}>
+                            <Box sx={{ display: "flex", gap: 2 }}>
+                                {mapForm.map_id === 0 ? (
+                                    <Button size="small" variant="contained" color="success" disabled={modifyLoading} onClick={handleMapSave}>
+                                        Add
+                                    </Button>
+                                ) : (
+                                    <>
+                                        <Button size="small" variant="contained" color="warning" disabled={modifyLoading} onClick={handleMapSave}>
+                                            Update
+                                        </Button>
+                                        <Button
+                                            size="small"
+                                            variant="contained"
+                                            color="error"
+                                            onClick={() => {
+                                                setMapForm(emptyMapForm);
+                                                setMapEditOrd(null);
+                                            }}
+                                        >
+                                            Clear
+                                        </Button>
+                                    </>
+                                )}
+                            </Box>
+                        </Grid>
+                    </Grid>
+
+                    {mapLoading && (
+                        <Box sx={{ display: "flex", justifyContent: "center", p: 3 }}>
+                            <CircularProgress />
+                        </Box>
+                    )}
+                    {!mapLoading && <DataTable columns={Documentdetcol} data={mapViewData} />}
+                </DialogContent>
+                <DialogActions>
+                    <Button variant="contained" color="error" onClick={handleCloseMap}>
+                        Close
+                    </Button>
+                </DialogActions>
+            </Dialog>
+
             <ConfirmationDialog
                 open={confirmationDialog.open}
-                onClose={() => setConfirmationDialog((prev) => ({ ...prev, open: false }))}
+                onClose={closeConfirmationDialog}
                 onConfirm={confirmationDialog.onConfirm}
                 title={confirmationDialog.title}
                 message={confirmationDialog.message}
@@ -547,4 +1393,4 @@ function AddNewDetailingMRT() {
     );
 }
 
-export default AddNewDetailingMRT;
+export default AddNewDetailing;

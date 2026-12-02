@@ -107,6 +107,14 @@ export function useSubmitCustomer({ form, clinics, originalClinics = null, brand
       newErrors.currency = "Currency is required";
       hasError = true;
     }
+    if (
+      fieldConfig["Perception Ladder"]?.show &&
+      fieldConfig["Perception Ladder"]?.required &&
+      (!form.perceptionLadder || form.perceptionLadder === "0")
+    ) {
+      newErrors.perceptionLadder = "Perception Ladder is required";
+      hasError = true;
+    }
     if (fieldConfig["Customer-GST No"]?.show && form.gstStat && !(form.gstNo || "").trim()) {
       newErrors.gstNo = "Customer GST No is required";
       hasError = true;
@@ -358,6 +366,7 @@ if (noAccountOwner) {
       customeLoyaltyType: form.loyaltyType || "1",
       customerKOL: form.keyOpinionLeader || "0",
       adoption: form.adoption || "1",
+      percep_lader_id: form.perceptionLadder || "0",
 
       customeCompetitorPref: form.competitorPref || "",
       customeMarketingTools: Array.isArray(form.marketingTools) ? form.marketingTools : [],

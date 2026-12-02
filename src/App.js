@@ -104,6 +104,8 @@ import Campaign from "./Masters/campaign/Campaign.jsx";
 import PosMaterial from "./Masters/AccountProfile/POSMaterial.js";
 import CompitatorBrands from "./Masters/AccountProfile/CompetitorBrand.js";
 import CustomerType from "./Masters/AdminPanel/customerType.js";
+import DocCategory from "./view/detailing/DocCategory.jsx";
+import DocSubCat from "./view/detailing/DocSubCat.jsx";
 
 function App() {
   const relatedRoutes = {
@@ -116,6 +118,8 @@ function App() {
     "Users/users_list": ["users/adminUserNew"],
     "customers/AllDoctors": ["customers/editDoctor"],
     upload_closing: ["upload_closing/index"],
+    "detailing/add_det_mrt":["detailing/add_new_detailing_mrt"],
+    "detailing/add_det":["detailing/add_new_detailing"]
   };
 
   const getBasePath = (url) => {
@@ -465,6 +469,10 @@ function App() {
             <Route path="/masters/speciality/:editCusId?"  element={<CustomerType />}      />
             <Route path='/detailing/add_det_mrt' element={<UploadNewMrt />}   />
             <Route path="/detailing/add_new_detailing_mrt/:editId?" element={<AddNewDetailingMRT />}   />
+            <Route path="detailing/doc_category/:id?"   element={<DocCategory />}  />
+            <Route path="detailing/doc_sub_category/:id?"   element={<DocSubCat />}  />
+            <Route path="/detailing/add_det"  element={<UploadNewMrt />}   />
+            <Route path="/detailing/add_new_detailing/:editId?" element={<AddNewDetailingMRT />}  />
             <Route path="*" element={<Navigate to="/dashboard" replace />} />
           </Route>
 
