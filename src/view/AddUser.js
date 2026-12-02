@@ -5,7 +5,6 @@ import {
   Grid,
   Box,
   Typography,
-  Divider,
   TextField,
   Button,
   Dialog,
@@ -30,6 +29,9 @@ import ConfirmationDialog from "../utils/confirmDialog";
 import { getMasterPanel } from "../services/masterPanelService";
 import usePageTitle from "../services/usePageTitle";
 
+// master_label_mas.master_id for "Users"
+const USER_MASTER_ID = 1;
+
 // 0 = no territory fields, 1 = Zone, 2 = Region, 3 = Area, 5 = down to Beat
 const TYPE_LEVEL = {
   1: 0, // Business Head
@@ -51,10 +53,17 @@ const getLevel = (typeId) => TYPE_LEVEL[Number(typeId)] ?? 0;
 const HO_TYPES = [1, 2, 3, 4, 12];
 const MKT_TYPES = [...HO_TYPES, 5, 17];
 const REPORT_TO_RULES = {
-  1: HO_TYPES, 2: HO_TYPES, 3: HO_TYPES, 4: HO_TYPES,
-  5: MKT_TYPES, 17: MKT_TYPES,
-  9: "ALL", 11: "ALL",
-  6: { except: [9, 11] }, 8: { except: [9, 11] }, 10: { except: [9, 11] },
+  1: HO_TYPES,
+  2: HO_TYPES,
+  3: HO_TYPES,
+  4: HO_TYPES,
+  5: MKT_TYPES,
+  17: MKT_TYPES,
+  9: "ALL",
+  11: "ALL",
+  6: { except: [9, 11] },
+  8: { except: [9, 11] },
+  10: { except: [9, 11] },
   15: [...MKT_TYPES, 13, 14, 15],
   16: [...MKT_TYPES, 13, 14, 15],
   14: [...MKT_TYPES, 13, 14],
@@ -62,12 +71,86 @@ const REPORT_TO_RULES = {
 };
 
 const getReportToTypes = (typeId, allTypes) => {
-  if (!typeId) return [];                              // no user type selected yet
+  if (!typeId) return []; // no user type selected yet
   const rule = REPORT_TO_RULES[Number(typeId)];
-  if (!rule || rule === "ALL") return allTypes;        // "ALL", or a type with no rule
-  if (Array.isArray(rule)) return allTypes.filter((t) => rule.includes(Number(t.id)));
+  if (!rule || rule === "ALL") return allTypes; // "ALL", or a type with no rule
+  if (Array.isArray(rule))
+    return allTypes.filter((t) => rule.includes(Number(t.id)));
   return allTypes.filter((t) => !rule.except.includes(Number(t.id)));
 };
+
+// PHP addUsers.php: "Submission Rules" box is only for user type >= 6
+const RULES_MIN_TYPE = 6;
+// PHP addUsers.php: HCP / POS Call Rate only for these user types
+const RATE_TYPES = [8, 9, 10];
+// Coaching Submission Cutoff / Weekend Day / Lag Day / Coaching Target
+// are hidden for these user types
+const COACHING_HIDDEN_TYPES = [9, 11];
+
+// PHP addUsers.php: shared option list for Plan Campaign, Plan VA's,
+// Call Objective Type and Call Objective
+const ENABLE_OPTIONS = [
+  { id: "0", name: "Disabled(Invisible)" },
+  { id: "1", name: "Enabled but Not Compulsory" },
+  { id: "2", name: "Enabled and Compulsory" },
+];
+
+// Photo Media (PHP: rule_photo_type)
+const PHOTO_MEDIA_OPTIONS = [
+  { id: "0", name: "All" },
+  { id: "1", name: "Camera" },
+  { id: "2", name: "Gallery" },
+];
+
+// Account Creation (PHP: rule_add_account)
+const ACCOUNT_CREATION_OPTIONS = [
+  { id: "0", name: "Yes" },
+  { id: "1", name: "No" },
+];
+
+// Event Rule (PHP: event_rule)
+const EVENT_RULE_OPTIONS = [
+  { id: "0", name: "No" },
+  { id: "1", name: "Allowed One Month Back" },
+];
+
+// Team Rule (PHP: bu_stat)
+const TEAM_RULE_OPTIONS = [
+  { id: "0", name: "Open" },
+  { id: "1", name: "Freeze" },
+];
+
+// Coaching Submission Cutoff — modelled on Report Submission Cutoff.
+// If your backend stores rule_coaching with the old PHP values
+// (2 = Day of Week, 4 = Allow Day Lag), change the options below and
+// the two COACH_*_VALUE constants (e.g. "2" and "4").
+const COACH_CUTOFF_OPTIONS = [
+  { id: "0", name: "No Rules" },
+  { id: "1", name: "Real Time" },
+  { id: "2", name: "End of Day" },
+  { id: "3", name: "End of the Week" },
+  { id: "4", name: "End of the Month" },
+  { id: "5", name: "Standard Lag Days" },
+];
+const COACH_WEEKEND_VALUE = "3"; // cutoff value that shows the weekend-day field
+const COACH_LAG_VALUE = "5"; // cutoff value that shows the lag-day field
+
+// Expense Submission Cutoff (PHP: exp_rule_id) — values taken from the PHP page.
+// 3 shows the weekend-day field, 5 shows the lag-day field, 6 shows the date field.
+const EXPENSE_CUTOFF_OPTIONS = [
+  { id: "0", name: "No Rules" },
+  { id: "1", name: "Real Time" },
+  { id: "2", name: "End of Day" },
+  { id: "3", name: "End of the Week" },
+  { id: "4", name: "End of the Month" },
+  { id: "5", name: "Standard Lag Days" },
+  { id: "6", name: "Specific Current Month date for Prev. Month Expense" },
+];
+
+// The PHP page lets only user type 2, user type 12, or user type 3 with designation 3
+// edit the Expense rules. Set this to true once you have confirmed that the login
+// token (decoded below) carries `user_type` and `desig_id`; until then everyone can edit.
+const RESTRICT_EXPENSE_EDIT = false;
 
 function AddUser() {
   const navigate = useNavigate();
@@ -108,6 +191,11 @@ function AddUser() {
 
   const [reportToUsers, setReportToUsers] = useState([]);
   const [selectedReportTo, setSelectedReportTo] = useState("");
+
+  // Direct Manager (dr_mgr_type / dr_mgr_id) — own state, separate from Reporting To
+  const [drMgrType, setDrMgrType] = useState("");
+  const [drMgrUsers, setDrMgrUsers] = useState([]);
+  const [drMgrId, setDrMgrId] = useState("");
 
   const [userId, setUserId] = useState("");
   const [password, setPassword] = useState("");
@@ -169,6 +257,31 @@ function AddUser() {
 
   const [planApproval, setPlanApproval] = useState("0");
 
+  // ---- fields taken over from the PHP addUsers page (Excel table_column_name in comments) ----
+  const [planResched, setPlanResched] = useState("0"); // rule_plan_reshed
+  const [callObjType, setCallObjType] = useState("0"); // rule_call_obj_type
+  const [callObj, setCallObj] = useState("0"); // rule_call_obj
+  const [planCamp, setPlanCamp] = useState("0"); // rule_plan_camp
+  const [planVa, setPlanVa] = useState("0"); // rule_plan_va
+  const [eventInvAmt, setEventInvAmt] = useState("0"); // rule_inv_amt
+  const [eventRoiAmt, setEventRoiAmt] = useState("0"); // rule_roi_amt
+  const [photoMedia, setPhotoMedia] = useState("0"); // rule_photo_type
+  const [accountCreation, setAccountCreation] = useState("0"); // rule_add_account
+  const [eventRule, setEventRule] = useState("0"); // event_rule
+  const [expCallCnt, setExpCallCnt] = useState(""); // exp_call_cnt
+  const [teamRule, setTeamRule] = useState("0"); // bu_stat
+  const [hcpRate, setHcpRate] = useState(""); // hcp_cl_rate
+  const [posRate, setPosRate] = useState(""); // pos_cl_rate
+  const [coachingTgt, setCoachingTgt] = useState(""); // coaching_tgt
+  const [coachSubCutoff, setCoachSubCutoff] = useState("0"); // rule_coaching
+  const [coachWeekend, setCoachWeekend] = useState(""); // rule_coaching_weekend
+  const [coachRsDay, setCoachRsDay] = useState(""); // rule_coaching_lag
+  // Expense rules (PHP defaults: cutoff 6, weekday 1, lag 1, date 5)
+  const [expSubCutoff, setExpSubCutoff] = useState("6"); // exp_rule_id
+  const [expWeekend, setExpWeekend] = useState("1"); // exp_rule_day
+  const [expLagDay, setExpLagDay] = useState("1"); // exp_rule_lag
+  const [expDate, setExpDate] = useState("5"); // exp_rule_dt
+
   const [repSubCutoff, setRepSubCutoff] = useState("0");
   const [weekend, setWeekend] = useState("");
   const [rsDay, setRsDay] = useState("");
@@ -185,6 +298,8 @@ function AddUser() {
   const [oldProfileImage, setOldProfileImage] = useState("");
   const [existingPass, setExistingPass] = useState(null);
   const [sessionId, setSessionId] = useState(null);
+  const [sessionUserType, setSessionUserType] = useState(null);
+  const [sessionDesigId, setSessionDesigId] = useState(null);
   const [modifyLoading, setModifyLoading] = useState(false);
 
   /* ---------- snapshot of loaded user data, used to detect "no changes" ---------- */
@@ -193,18 +308,52 @@ function AddUser() {
   const showPlanDay = ["3", "4"].includes(planSubCutoff);
   const showWeekend = repSubCutoff === "3";
   const showRsDay = repSubCutoff === "5";
+  const showCoachWeekend = coachSubCutoff === COACH_WEEKEND_VALUE;
+  const showCoachRsDay = coachSubCutoff === COACH_LAG_VALUE;
+  const showExpWeekend = expSubCutoff === "3";
+  const showExpLag = expSubCutoff === "5";
+  const showExpDate = expSubCutoff === "6";
+  const canEditExpense =
+    !RESTRICT_EXPENSE_EDIT ||
+    Number(sessionUserType) === 2 ||
+    Number(sessionUserType) === 12 ||
+    (Number(sessionUserType) === 3 && Number(sessionDesigId) === 3);
+
+  // PHP rules: Submission Rules fields only for user type >= 6, rates only for 8 / 9 / 10
+  const showRules = Number(selectedType) >= RULES_MIN_TYPE;
+  const showRates = RATE_TYPES.includes(Number(selectedType));
+  // Coaching fields are hidden for user types 9 and 11
+  const showCoaching = !COACHING_HIDDEN_TYPES.includes(Number(selectedType));
 
   const [masterPanel, setMasterPanel] = useState({});
 
-  // labels derived from masterPanel with fallbacks
+  // ── dynamic field config from master_label_mas (master_id = 1) ──
+  //    fieldConfig["First Name"] = { label, show, required }
+  const [fieldConfig, setFieldConfig] = useState({});
+
+  // true when the label is visible in master_label_mas
+  const show = (key) => !!fieldConfig[key]?.show;
+  // alias label from master_label_mas with a fallback
+  const lbl = (key, fallback) => fieldConfig[key]?.label || fallback;
+  // true when the label is visible AND flagged mandatory
+  const req = (key) => !!fieldConfig[key]?.show && !!fieldConfig[key]?.required;
+
+  // labels derived from masterPanel + master_label_mas alias, with fallbacks
   const userLabel = masterPanel["USER"] || "Users";
-  const departmentLabel = masterPanel["DEPT"] || "Department";
-  const zonelabel = masterPanel["ZONE"] || "Zone";
-  const regLabel = masterPanel["REGN"] || "Region";
-  const areaLabel = masterPanel["AREA"] || "Area";
-  const territoryLabel = masterPanel["TERR"] || "Territory";
-  const desigLabel = masterPanel["DESI"] || "Designation";
-  const businessLabel = masterPanel["BUNT"] || "Business Unit";
+  const userTypeLabel = lbl("User Type", `${userLabel} Type`);
+  const departmentLabel = lbl(
+    "Department",
+    masterPanel["DEPT"] || "Department",
+  );
+  const zonelabel = lbl("Zone", masterPanel["ZONE"] || "Zone");
+  const regLabel = lbl("Region", masterPanel["REGN"] || "Region");
+  const areaLabel = lbl("Area", masterPanel["AREA"] || "Area");
+  const territoryLabel = lbl("Territory", masterPanel["TERR"] || "Territory");
+  const desigLabel = lbl("Designation", masterPanel["DESI"] || "Designation");
+  const businessLabel = lbl(
+    "Business Unit",
+    masterPanel["BUNT"] || "Business Unit",
+  );
   usePageTitle(`${userLabel} Master`);
 
   useEffect(() => {
@@ -213,6 +362,29 @@ function AddUser() {
       setMasterPanel(data);
     };
     loadMasterPanel();
+  }, []);
+
+  // ---------------- DYNAMIC FORM ----------------
+  useEffect(() => {
+    const loadDynamicForm = async () => {
+      try {
+        const res = await axios.post("/getmasterLabelMas", {
+          moduletype: USER_MASTER_ID,
+        });
+        let config = {};
+        (res.data?.data || []).forEach((item) => {
+          config[String(item.label_name).trim()] = {
+            label: String(item.alias_label_name || item.label_name).trim(),
+            show: Number(item.label_stat) === 0,
+            required: Number(item.mandatory_stat) === 1,
+          };
+        });
+        setFieldConfig(config);
+      } catch (err) {
+        console.error(err);
+      }
+    };
+    loadDynamicForm();
   }, []);
 
   useEffect(() => {
@@ -246,6 +418,12 @@ function AddUser() {
       setRsDay(1);
     }
   }, [showRsDay]);
+
+  useEffect(() => {
+    if (showCoachRsDay && !coachRsDay) {
+      setCoachRsDay(1);
+    }
+  }, [showCoachRsDay]);
 
   const [toast, setToast] = useState({
     open: false,
@@ -331,6 +509,28 @@ function AddUser() {
     }
   };
 
+  // Direct Manager users (same API as Reporting To, own state)
+  const getDrMgrUsers = async (typeId) => {
+    try {
+      const res = await axios.post("/get_repo_to_user", {
+        usrtyp: String(typeId),
+      });
+
+      if (res.data.status === 200) {
+        const formatted = (res.data.data || []).map((item) => ({
+          ...item,
+          full_name: `${item.first_name || ""} ${item.last_name || ""}`.trim(),
+        }));
+
+        setDrMgrUsers(formatted);
+      } else {
+        setDrMgrUsers([]);
+      }
+    } catch (err) {
+      console.log("fetching direct manager user err", err);
+    }
+  };
+
   const getEmpDropdowns = async () => {
     try {
       const typeRes = await axios.post("/getEmpType");
@@ -366,7 +566,6 @@ function AddUser() {
         const d = res.data.data[0];
 
         // Primary fields
-        // setSelectedType(d.user_type || "");
         const buArr = d.b_unit ? d.b_unit.split(",") : [];
         const priBu = d.pri_bu ? String(d.pri_bu) : buArr[0] || "";
         setSelectedBU(buArr);
@@ -397,6 +596,10 @@ function AddUser() {
         setSelectedReportType(d.rep_to_type || "");
         setSelectedReportTo(d.repto_user_id || "");
 
+        // Direct Manager (set after handleUserTypeChange, which resets them)
+        setDrMgrType(d.dr_mgr_type || "");
+        setDrMgrId(d.dr_mgr_id || "");
+
         setEmployeeType(d.emp_type_id || "");
         setEmployeeStatus(d.emp_stat_id || "");
         setGrossSalary(
@@ -413,10 +616,6 @@ function AddUser() {
           setUserIdStat(0);
         }
 
-        // if (d.zone_id) {
-        //   const zones = d.zone_id.split(",").map((z) => z.trim());
-        //   setSelectedRegions(zones);
-        // }
         setSelectedZones(d.zone_id?.split(",") || []);
         setSelectedRegions(d.reg_id?.split(",") || []);
         setSelectedAreas(d.area_id?.split(",") || []);
@@ -432,12 +631,8 @@ function AddUser() {
         setWebAccess(d.web_acc_stat === 0 ? "yes" : "no");
         setAppAccess(d.app_acc_stat === 0 ? "yes" : "no");
 
-        // setWebAccess(String(d.web_acc_stat));
-        // setAppAccess(String(d.app_acc_stat));
-
         if (d.image_upl) {
           const imgUrl = `${process.env.REACT_APP_PROFILE_URL}/${d.image_upl}`;
-          console.log("image url passing", imgUrl);
           const img = new Image();
           img.onload = () => setPreviewImage(imgUrl);
           img.onerror = () => setPreviewImage(profile);
@@ -445,13 +640,8 @@ function AddUser() {
           setOldProfileImage(d.image_upl);
         }
 
-        // if (d.rep_to_type) {
-        //   await getReportToUsers(d.rep_to_type);
-        //   setSelectedReportTo(d.reporting_to || "");
-        // }
-
         setAppConfigStatus(d.app_config_stat || 0);
-        setLastWebLogin(d.last_login || "");
+        setLastWebLogin(d.last_web_login || "");
         setLastAppLogin(d.last_app_login || "");
         setAppVersion(d.app_version || "");
         setAuthKey(d.auth_key || "");
@@ -471,6 +661,48 @@ function AddUser() {
         setPlanSubCutoff(String(d.plan_rule_id || "0"));
         setPsDay(d.plan_rule_day || "");
         setPlanApproval(String(d.plan_app_stat || "0"));
+
+        // PHP-backed rule fields (column names as in master_label_mas.table_column_name)
+        setPlanResched(String(d.rule_plan_reshed || "0"));
+        setCallObjType(String(d.rule_call_obj_type || "0"));
+        setCallObj(String(d.rule_call_obj || "0"));
+        setPlanCamp(String(d.rule_plan_camp || "0"));
+        setPlanVa(String(d.rule_plan_va || "0"));
+        setEventInvAmt(String(d.rule_inv_amt || "0"));
+        setEventRoiAmt(String(d.rule_roi_amt || "0"));
+        setPhotoMedia(String(d.rule_photo_type || "0"));
+        setAccountCreation(String(d.rule_add_account || "0"));
+        setEventRule(String(d.event_rule || "0"));
+        setExpCallCnt(
+          d.exp_call_cnt !== null &&
+            d.exp_call_cnt !== undefined &&
+            Number(d.exp_call_cnt) > 0
+            ? String(d.exp_call_cnt)
+            : "",
+        );
+        setTeamRule(String(d.bu_stat || "0"));
+        setHcpRate(
+          d.hcp_cl_rate !== null && d.hcp_cl_rate !== undefined
+            ? String(d.hcp_cl_rate)
+            : "",
+        );
+        setPosRate(
+          d.pos_cl_rate !== null && d.pos_cl_rate !== undefined
+            ? String(d.pos_cl_rate)
+            : "",
+        );
+        setCoachingTgt(
+          d.coaching_tgt !== null && d.coaching_tgt !== undefined
+            ? String(d.coaching_tgt)
+            : "",
+        );
+        setCoachSubCutoff(String(d.rule_coaching || "0"));
+        setCoachWeekend(d.rule_coaching_weekend || "");
+        setCoachRsDay(d.rule_coaching_lag || "");
+        setExpSubCutoff(String(d.exp_rule_id ?? "6"));
+        setExpWeekend(String(d.exp_rule_day || "1"));
+        setExpLagDay(String(d.exp_rule_lag || "1"));
+        setExpDate(String(d.exp_rule_dt || "5"));
 
         setRepSubCutoff(String(d.report_rule_id || "0"));
         setWeekend(d.report_rule_day || ""); // if needed
@@ -528,6 +760,8 @@ function AddUser() {
           hq: d.hq_name || "",
           selectedReportType: d.rep_to_type || "",
           selectedReportTo: d.repto_user_id || "",
+          drMgrType: d.dr_mgr_type || "",
+          drMgrId: d.dr_mgr_id || "",
           employeeType: d.emp_type_id || "",
           employeeStatus: d.emp_stat_id || "",
           grossSalary:
@@ -544,6 +778,42 @@ function AddUser() {
           planSubCutoff: String(d.plan_rule_id || "0"),
           psDay: d.plan_rule_day || "",
           planApproval: String(d.plan_app_stat || "0"),
+          planResched: String(d.rule_plan_reshed || "0"),
+          callObjType: String(d.rule_call_obj_type || "0"),
+          callObj: String(d.rule_call_obj || "0"),
+          planCamp: String(d.rule_plan_camp || "0"),
+          planVa: String(d.rule_plan_va || "0"),
+          eventInvAmt: String(d.rule_inv_amt || "0"),
+          eventRoiAmt: String(d.rule_roi_amt || "0"),
+          photoMedia: String(d.rule_photo_type || "0"),
+          accountCreation: String(d.rule_add_account || "0"),
+          eventRule: String(d.event_rule || "0"),
+          expCallCnt:
+            d.exp_call_cnt !== null &&
+            d.exp_call_cnt !== undefined &&
+            Number(d.exp_call_cnt) > 0
+              ? String(d.exp_call_cnt)
+              : "",
+          teamRule: String(d.bu_stat || "0"),
+          hcpRate:
+            d.hcp_cl_rate !== null && d.hcp_cl_rate !== undefined
+              ? String(d.hcp_cl_rate)
+              : "",
+          posRate:
+            d.pos_cl_rate !== null && d.pos_cl_rate !== undefined
+              ? String(d.pos_cl_rate)
+              : "",
+          coachingTgt:
+            d.coaching_tgt !== null && d.coaching_tgt !== undefined
+              ? String(d.coaching_tgt)
+              : "",
+          coachSubCutoff: String(d.rule_coaching || "0"),
+          coachWeekend: d.rule_coaching_weekend || "",
+          coachRsDay: d.rule_coaching_lag || "",
+          expSubCutoff: String(d.exp_rule_id ?? "6"),
+          expWeekend: String(d.exp_rule_day || "1"),
+          expLagDay: String(d.exp_rule_lag || "1"),
+          expDate: String(d.exp_rule_dt || "5"),
           repSubCutoff: String(d.report_rule_id || "0"),
           weekend: d.report_rule_day || "",
           rsDay: d.report_rule_lag || "",
@@ -633,29 +903,36 @@ function AddUser() {
   }, [selectedReportType]);
 
   useEffect(() => {
+    if (drMgrType) {
+      getDrMgrUsers(drMgrType);
+    }
+  }, [drMgrType]);
+
+  useEffect(() => {
     const token = localStorage.getItem("session-token");
     if (token) {
       try {
         let decoded = jwtDecode(token);
         setSessionId(decoded.user_id);
-        console.log("decoded user id", decoded.user_id);
+        setSessionUserType(decoded.user_type);
+        setSessionDesigId(decoded.desig_id);
       } catch (err) {
         console.log(err);
       }
     }
   }, []);
 
- useEffect(() => {
-  if (selectedBU.length === 0) {
-    setDefaultBU("");
-    return;
-  }
-  setDefaultBU((prev) =>
-    selectedBU.map(String).includes(String(prev))
-      ? String(prev)
-      : String(selectedBU[0]),
-  );
-}, [selectedBU]);
+  useEffect(() => {
+    if (selectedBU.length === 0) {
+      setDefaultBU("");
+      return;
+    }
+    setDefaultBU((prev) =>
+      selectedBU.map(String).includes(String(prev))
+        ? String(prev)
+        : String(selectedBU[0]),
+    );
+  }, [selectedBU]);
 
   const [confirmationDialog, setConfirmationDialog] = useState({
     open: false,
@@ -719,87 +996,139 @@ function AddUser() {
 
     return 1;
   };
-  console.log("manager type", mngType);
-  const territoryLevel = getLevel(selectedType);
-    const reportToTypeOptions = getReportToTypes(selectedType, userTypes);
 
+  const territoryLevel = getLevel(selectedType);
+  const reportToTypeOptions = getReportToTypes(selectedType, userTypes);
+
+  /* ---------- validation: only fields that are shown AND mandatory in master_label_mas ---------- */
   const validate = () => {
     let temp = {};
-    if (!selectedType) temp.selectedType = `Please select ${userLabel} type`;
-    if (!selectedDept) temp.selectedDept = `Please select ${departmentLabel}`;
-    if (!selectedDesig) temp.selectedDesig = `Please select ${desigLabel}`;
-    if (!selectedTitle) temp.selectedTitle = "Please select title";
-    if (!employeeCode.trim()) temp.employeeCode = "Employee Code is required";
-    if (!fullName.trim()) temp.fullName = "First Name is required";
-    if (!String(userId).trim())
+    const empty = (v) =>
+      v === "" ||
+      v === null ||
+      v === undefined ||
+      (typeof v === "string" && v.trim() === "");
+
+    if (req("User Type") && !selectedType)
+      temp.selectedType = `Please select ${userTypeLabel}`;
+    if (req("Department") && !selectedDept)
+      temp.selectedDept = `Please select ${departmentLabel}`;
+    if (req("Designation") && !selectedDesig)
+      temp.selectedDesig = `Please select ${desigLabel}`;
+    if (req("Title") && !selectedTitle)
+      temp.selectedTitle = `Please select ${lbl("Title", "Title")}`;
+    if (req("Employee Code") && empty(employeeCode))
+      temp.employeeCode = `${lbl("Employee Code", "Employee Code")} is required`;
+    if (req("First Name") && empty(fullName))
+      temp.fullName = `${lbl("First Name", "First Name")} is required`;
+    if (req("User ID") && !String(userId).trim())
       temp.userId = "Please Select Mobile No. OR Email ID for username!";
-    if (!String(mobileNum).trim()) temp.mobileNum = "Mobile number is required";
-    if (String(mobileNum).trim() !== "" && String(mobileNum).trim().length < 10)
-      temp.mobileNum = "Please Enter Valid 10 digit mobile number";
-    if (!email.trim()) temp.email = "Email is required";
-    if (email.trim() !== "" && !emailRegex.test(email.trim()))
-      temp.email = "Please Enter a valid Email";
-    if (!address.trim()) temp.address = "Address is required";
-    if (!hq.trim()) temp.hq = "Please Enter HQ";
-    if (!dateOfBirth) temp.dateOfBirth = "Date of Birth is required";
-    if (!dateOfJoin) temp.dateOfJoin = "Date of Joining is required";
 
-    // Only validate region if showRegion is true AND user type > 4
-    if (showRegion && territoryLevel > 0 && selectedRegions.length === 0) {
-      temp.region = `Please Select ${regLabel}`;
-    }
-
-    if (!selectedReportType) temp.reportType = "Please Select Reporting Type";
-    if (!selectedReportTo) temp.reportTo = "Please Select Reporting To User";
-    if (!employeeType) temp.employeeType = "Select Employee Type";
-    if (!employeeStatus) temp.employeeStatus = "Select Employee Status";
-    if (!selectedBU || selectedBU.length === 0)
-      temp.selectBUnit = `Please select ${businessLabel}`;
+    if (req("Mobile") && !String(mobileNum).trim())
+      temp.mobileNum = `${lbl("Mobile", "Mobile number")} is required`;
     if (
-      grossSalary &&
-      (isNaN(Number(grossSalary)) || Number(grossSalary) < 0)
-    ) {
-      temp.grossSalary = "Enter valid Gross Salary";
+      show("Mobile") &&
+      String(mobileNum).trim() !== "" &&
+      String(mobileNum).trim().length < 10
+    )
+      temp.mobileNum = "Please Enter Valid 10 digit mobile number";
+
+    if (req("Email") && !email.trim())
+      temp.email = `${lbl("Email", "Email")} is required`;
+    if (show("Email") && email.trim() !== "" && !emailRegex.test(email.trim()))
+      temp.email = "Please Enter a valid Email";
+
+    if (req("Address") && empty(address))
+      temp.address = `${lbl("Address", "Address")} is required`;
+    if (req("HQ") && empty(hq)) temp.hq = `Please Enter ${lbl("HQ", "HQ")}`;
+    if (req("Date Of Birth") && !dateOfBirth)
+      temp.dateOfBirth = `${lbl("Date Of Birth", "Date of Birth")} is required`;
+    if (req("Date Of Joining") && !dateOfJoin)
+      temp.dateOfJoin = `${lbl("Date Of Joining", "Date of Joining")} is required`;
+    if (req("Any Other Reference") && empty(otherRef))
+      temp.otherRef = `${lbl("Any Other Reference", "Any Other Reference")} is required`;
+
+    if (req("Reporting To Type") && !selectedReportType)
+      temp.reportType = `Please Select ${lbl("Reporting To Type", "Reporting To Type")}`;
+    if (req("Reporting To") && !selectedReportTo)
+      temp.reportTo = `Please Select ${lbl("Reporting To", "Reporting To")}`;
+    if (req("Direct Manager To Type") && !drMgrType)
+      temp.drMgrType = `Please Select ${lbl("Direct Manager To Type", "Direct Manager To Type")}`;
+    if (req("Direct Manager To") && !drMgrId)
+      temp.drMgrId = `Please Select ${lbl("Direct Manager To", "Direct Manager To")}`;
+    if (req("Employee Type") && !employeeType)
+      temp.employeeType = `Select ${lbl("Employee Type", "Employee Type")}`;
+    if (req("Employee Status") && !employeeStatus)
+      temp.employeeStatus = `Select ${lbl("Employee Status", "Employee Status")}`;
+    if (req("Business Unit") && (!selectedBU || selectedBU.length === 0))
+      temp.selectBUnit = `Please select ${businessLabel}`;
+    if (req("Business Unit") && !defaultBU)
+      temp.defaultBU = `Please select Primary ${businessLabel}`;
+    if (req("Expense Total Calls") && empty(expCallCnt))
+      temp.expCallCnt = `${lbl("Expense Total Calls", "Expense Total Calls")} is required`;
+    if (show("Gross Salary")) {
+      if (req("Gross Salary") && empty(String(grossSalary ?? ""))) {
+        temp.grossSalary = `${lbl("Gross Salary", "Gross Salary")} is required`;
+      } else if (
+        grossSalary &&
+        (isNaN(Number(grossSalary)) || Number(grossSalary) < 0)
+      ) {
+        temp.grossSalary = `Enter valid ${lbl("Gross Salary", "Gross Salary")}`;
+      }
     }
 
-    if (!defaultBU)
-      temp.defaultBU = `Please select Primary ${businessLabel}`;
+    // HCP / POS Call Rate: only for user types 8, 9, 10
+    if (showRates) {
+      if (req("HCP Call Rate") && empty(hcpRate))
+        temp.hcpRate = `${lbl("HCP Call Rate", "HCP Call Rate")} is required`;
+      if (req("POS Call Rate") && empty(posRate))
+        temp.posRate = `${lbl("POS Call Rate", "POS Call Rate")} is required`;
+    }
+    // Coaching Target: hidden for user types 9 and 11, so not validated there
+    if (showCoaching && req("Coaching Target") && empty(coachingTgt))
+      temp.coachingTgt = `${lbl("Coaching Target", "Coaching Target")} is required`;
 
-    // Territory validation based on visibility flags
+    // Territory validation: field must be applicable to the user type, visible and mandatory
     if (territoryLevel > 0) {
-      // Only validate if the field is shown (showZone, showRegion, etc.)
-      if (showZone && selectedZones.length === 0) {
+      if (showZone && req("Zone") && selectedZones.length === 0) {
         temp.zone = `Select ${zonelabel}`;
       }
-
-      if (showRegion && selectedRegions.length === 0) {
+      if (showRegion && req("Region") && selectedRegions.length === 0) {
         temp.region = `Select ${regLabel}`;
       }
-
-      if (showArea && selectedAreas.length === 0) {
+      if (showArea && req("Area") && selectedAreas.length === 0) {
         temp.area = `Select ${areaLabel}`;
       }
-
-      if (showTerritory && selectedTerritories.length === 0) {
+      if (
+        showTerritory &&
+        req("Territory") &&
+        selectedTerritories.length === 0
+      ) {
         temp.territory = `Select ${territoryLabel}`;
       }
-
-      if (showBeat && selectedBeats.length === 0) {
-        temp.beat = "Select Beat";
+      if (showBeat && req("Beat Assigned") && selectedBeats.length === 0) {
+        temp.beat = `Select ${lbl("Beat Assigned", "Beat")}`;
       }
     }
 
+    // ADD USER
     if (!id) {
-      if (!password.trim()) {
-        temp.password = "Password is required";
-      } else {
-        const pwdCheck = checkPasswordValidation(password);
-        if (pwdCheck !== 1) temp.password = pwdCheck;
+      if (show("Password")) {
+        if (!password.trim()) {
+          if (req("Password"))
+            temp.password = `${lbl("Password", "Password")} is required`;
+        } else {
+          const pwdCheck = checkPasswordValidation(password);
+          if (pwdCheck !== 1) temp.password = pwdCheck;
+        }
       }
-      if (!confirmPassword.trim()) {
-        temp.confirmPassword = "Confirm Password is required";
-      } else if (password !== confirmPassword) {
-        temp.confirmPassword = "Password & Confirm Password does not match";
+      if (show("Confirm Password")) {
+        if (!confirmPassword.trim()) {
+          if (req("Confirm Password"))
+            temp.confirmPassword = `${lbl("Confirm Password", "Confirm Password")} is required`;
+        } else if (password !== confirmPassword) {
+          temp.confirmPassword = "Password & Confirm Password does not match";
+        }
       }
     }
 
@@ -816,7 +1145,6 @@ function AddUser() {
         }
       }
     }
-    console.log("validation failures", temp);
     setErrors(temp);
 
     const duplicateKeys = ["email", "mobileNum", "employeeCode"];
@@ -824,9 +1152,6 @@ function AddUser() {
 
     return Object.keys(temp).length === 0 && !hasDuplicateError;
   };
-  //   if (!useMobile && !useEmail) {
-  //     temp.userId = "Select Mobile OR Email for Username";
-  //   }
 
   const handleSubmit = async () => {
     if (!validate()) return;
@@ -995,6 +1320,9 @@ function AddUser() {
 
       formData.append("report_type", selectedReportType);
       formData.append("report_user_id", selectedReportTo);
+      // Direct Manager (Excel columns: dr_mgr_type, dr_mgr_id)
+      formData.append("dr_mgr_type", drMgrType || 0);
+      formData.append("dr_mgr_id", drMgrId || 0);
       formData.append("user_name", userId);
       formData.append("password", password || existingPass);
       formData.append("conf_password", confirmPassword);
@@ -1003,6 +1331,48 @@ function AddUser() {
       formData.append("plan_sub_cutoff", planSubCutoff);
       formData.append("ps_day", showPlanDay ? (psDay ? psDay : 0) : 0);
       formData.append("plan_approval", planApproval);
+
+      // PHP-backed fields — keys are the Excel table_column_name values.
+      // Submission Rules fields apply only to user type >= 6, so send 0 otherwise.
+      formData.append("rule_plan_reshed", showRules ? planResched : 0);
+      formData.append("rule_call_obj_type", showRules ? callObjType : 0);
+      formData.append("rule_call_obj", showRules ? callObj : 0);
+      formData.append("rule_plan_camp", showRules ? planCamp : 0);
+      formData.append("rule_plan_va", showRules ? planVa : 0);
+      formData.append("rule_inv_amt", showRules ? eventInvAmt : 0);
+      formData.append("rule_roi_amt", showRules ? eventRoiAmt : 0);
+      formData.append("rule_photo_type", photoMedia || 0);
+      formData.append("rule_add_account", accountCreation || 0);
+      formData.append("event_rule", eventRule || 0);
+      formData.append("exp_call_cnt", expCallCnt || 0);
+      formData.append("bu_stat", teamRule || 0);
+      // Coaching Submission rules (user type >= 6, not for 9 / 11)
+      formData.append(
+        "rule_coaching",
+        showRules && showCoaching ? coachSubCutoff : 0,
+      );
+      formData.append(
+        "rule_coaching_weekend",
+        showRules && showCoaching && showCoachWeekend ? coachWeekend : "",
+      );
+      formData.append(
+        "rule_coaching_lag",
+        showRules && showCoaching && showCoachRsDay
+          ? coachRsDay
+            ? coachRsDay
+            : 0
+          : 0,
+      );
+      // Expense rules (Excel columns exp_rule_id / exp_rule_day / exp_rule_lag / exp_rule_dt)
+      formData.append("exp_rule_id", expSubCutoff);
+      formData.append("exp_rule_day", showExpWeekend ? expWeekend || 1 : 0);
+      formData.append("exp_rule_lag", showExpLag ? expLagDay || 1 : 0);
+      formData.append("exp_rule_dt", showExpDate ? expDate || 5 : 0);
+      // HCP / POS rates apply only to user types 8, 9, 10
+      formData.append("hcp_cl_rate", showRates ? hcpRate || 0 : 0);
+      formData.append("pos_cl_rate", showRates ? posRate || 0 : 0);
+      formData.append("coaching_tgt", showCoaching ? coachingTgt || 0 : 0);
+
       formData.append("rep_sub_cutoff", repSubCutoff);
       formData.append("weekend", showWeekend ? weekend : "");
       formData.append("rs_day", showRsDay ? (rsDay ? rsDay : 0) : 0);
@@ -1028,12 +1398,6 @@ function AddUser() {
       } else {
         formData.append("hdprofileImg", oldProfileImage);
       }
-
-      /* ===== DEBUG (remove later) ===== */
-      for (let pair of formData.entries()) {
-        console.log(pair[0], pair[1]);
-      }
-      // return;
 
       const res = await axios.post("/AddNewUser", formData, {
         headers: { "Content-Type": "multipart/form-data" },
@@ -1071,14 +1435,16 @@ function AddUser() {
     }
   };
 
+  // Only fields that are visible in master_label_mas are validated.
   const validateDeactivation = () => {
     let temp = {};
 
-    if (!relievingDate) temp.relievingDate = "Date of Relieving is required";
-    if (!deactivateType || deactivateType === "0")
-      temp.deactivateType = "Please select deactivation type";
-    if (!deactivateRemarks.trim())
-      temp.deactivateRemarks = "Remarks are required";
+    if (req("Date Of Relieving") && !relievingDate)
+      temp.relievingDate = `${lbl("Date Of Relieving", "Date of Relieving")} is required`;
+    if (req("Deactivation Type") && (!deactivateType || deactivateType === "0"))
+      temp.deactivateType = `Please select ${lbl("Deactivation Type", "deactivation type")}`;
+    if (req("Remarks") && !deactivateRemarks.trim())
+      temp.deactivateRemarks = `${lbl("Remarks", "Remarks")} are required`;
 
     setErrors((prev) => ({ ...prev, ...temp }));
 
@@ -1316,7 +1682,6 @@ function AddUser() {
 
   const checkMobileDuplicate = async (mobileVal) => {
     if (!mobileVal || mobileVal.length < 10) return;
-    console.log("mobile");
     try {
       const res = await axios.post("/checkMobileNumber", {
         mobile: mobileVal,
@@ -1442,7 +1807,6 @@ function AddUser() {
   const handleUserTypeChange = (e, typesList = userTypes) => {
     const selected = e.target.value;
     const level = getLevel(selected);
-    console.log("selected type:", selected, "level:", level);
     setSelectedType(selected);
     setMngType(level === 5 ? 0 : level);
 
@@ -1453,7 +1817,7 @@ function AddUser() {
     setShowTerritory(false);
     setShowBeat(false);
 
-    // ✅ CLEAR ERRORS for all territory + report fields when user type changes
+    // CLEAR ERRORS for all territory + report fields when user type changes
     setErrors((prev) => {
       const updated = { ...prev };
       delete updated.selectedType;
@@ -1464,6 +1828,11 @@ function AddUser() {
       delete updated.beat;
       delete updated.reportType;
       delete updated.reportTo;
+      delete updated.drMgrType;
+      delete updated.drMgrId;
+      delete updated.hcpRate;
+      delete updated.posRate;
+      delete updated.coachingTgt;
       return updated;
     });
 
@@ -1478,6 +1847,11 @@ function AddUser() {
     setSelectedReportType("");
     setSelectedReportTo("");
     setReportToUsers([]);
+
+    // RESET Direct Manager To Type / Direct Manager To (same options rule)
+    setDrMgrType("");
+    setDrMgrId("");
+    setDrMgrUsers([]);
 
     setShowZone(level >= 1);
     setShowRegion(level >= 2);
@@ -1542,6 +1916,8 @@ function AddUser() {
       hq.trim() === originalData?.hq &&
       String(selectedReportType) === String(originalData.selectedReportType) &&
       String(selectedReportTo) === String(originalData.selectedReportTo) &&
+      String(drMgrType) === String(originalData.drMgrType) &&
+      String(drMgrId) === String(originalData.drMgrId) &&
       String(employeeType) === String(originalData.employeeType) &&
       String(employeeStatus) === String(originalData.employeeStatus) &&
       String(grossSalary ?? "") === String(originalData.grossSalary ?? "") &&
@@ -1560,6 +1936,28 @@ function AddUser() {
       String(planSubCutoff) === String(originalData.planSubCutoff) &&
       String(psDay || "") === String(originalData.psDay || "") &&
       String(planApproval) === String(originalData.planApproval) &&
+      String(planResched) === String(originalData.planResched) &&
+      String(callObjType) === String(originalData.callObjType) &&
+      String(callObj) === String(originalData.callObj) &&
+      String(planCamp) === String(originalData.planCamp) &&
+      String(planVa) === String(originalData.planVa) &&
+      String(eventInvAmt) === String(originalData.eventInvAmt) &&
+      String(eventRoiAmt) === String(originalData.eventRoiAmt) &&
+      String(photoMedia) === String(originalData.photoMedia) &&
+      String(accountCreation) === String(originalData.accountCreation) &&
+      String(eventRule) === String(originalData.eventRule) &&
+      String(expCallCnt) === String(originalData.expCallCnt) &&
+      String(teamRule) === String(originalData.teamRule) &&
+      String(hcpRate) === String(originalData.hcpRate) &&
+      String(posRate) === String(originalData.posRate) &&
+      String(coachingTgt) === String(originalData.coachingTgt) &&
+      String(coachSubCutoff) === String(originalData.coachSubCutoff) &&
+      String(coachWeekend || "") === String(originalData.coachWeekend || "") &&
+      String(coachRsDay || "") === String(originalData.coachRsDay || "") &&
+      String(expSubCutoff) === String(originalData.expSubCutoff) &&
+      String(expWeekend || "") === String(originalData.expWeekend || "") &&
+      String(expLagDay || "") === String(originalData.expLagDay || "") &&
+      String(expDate || "") === String(originalData.expDate || "") &&
       String(repSubCutoff) === String(originalData.repSubCutoff) &&
       String(weekend || "") === String(originalData.weekend || "") &&
       String(rsDay || "") === String(originalData.rsDay || "") &&
@@ -1573,43 +1971,44 @@ function AddUser() {
     return unchanged;
   };
 
-  console.log("Selected buieness unit", selectedBU);
-  console.log({
-    showZone,
-    showRegion,
-    showArea,
-    showTerritory,
-    showBeat,
-    zonesCount: zones.length,
-  });
+  const errText = { color: "#d32f2f", fontSize: "9px", ml: 1 };
+
+  // numeric-only (optional single decimal) input handler for rate / target fields
+  const numericChange = (setter) => (e) => {
+    const val = e.target.value;
+    if (/^\d*\.?\d*$/.test(val)) setter(val);
+  };
+
   return (
     <Layout>
       <Grid container spacing={2} sx={{ padding: "8px" }}>
         <Grid size={{ xs: 12, md: 6 }}>
           <Box className="bodyDiv">
             <Typography className="headerName">Primary Details</Typography>
-            {/* <Divider sx={{ mb: 2 }} /> */}
 
             <Grid container spacing={2}>
-              <Grid size={{ xs: 12, sm: 6 }}>
-                <CommonAppSelect
-                  label={businessLabel}
-                  value={selectedBU}
-                  onChange={(e) => setSelectedBU(e.target.value)}
-                  options={businessUnits}
-                  multiple
-                  valueKey="id"
-                  labelKey="brand_name"
-                  required={true}
-                  error={Boolean(errors.selectBUnit)}
-                />
-                {errors.selectBUnit && (
-                  <Typography sx={{ color: "#d32f2f", fontSize: "9px", ml: 1 }}>
-                    {errors.selectBUnit}
-                  </Typography>
-                )}
-              </Grid>
+              {/* Business Unit */}
+              {show("Business Unit") && (
+                <Grid size={{ xs: 12, sm: 6 }}>
+                  <CommonAppSelect
+                    label={businessLabel}
+                    value={selectedBU}
+                    onChange={(e) => setSelectedBU(e.target.value)}
+                    options={businessUnits}
+                    multiple
+                    valueKey="id"
+                    labelKey="brand_name"
+                    required={req("Business Unit")}
+                    error={Boolean(errors.selectBUnit)}
+                  />
+                  {errors.selectBUnit && (
+                    <Typography sx={errText}>{errors.selectBUnit}</Typography>
+                  )}
+                </Grid>
+              )}
 
+              {/* Primary Business Unit */}
+              {show("Business Unit") && (
                 <Grid size={{ xs: 12, sm: 6 }}>
                   <CommonAppSelect
                     label={`Primary ${businessLabel}`}
@@ -1620,324 +2019,367 @@ function AddUser() {
                     )}
                     valueKey="id"
                     labelKey="brand_name"
-                    required={true}
+                    required={req("Business Unit")}
                     error={Boolean(errors.defaultBU)}
                   />
                   {errors.defaultBU && (
-                    <Typography
-                      sx={{ color: "#d32f2f", fontSize: "9px", ml: 1 }}
-                    >
-                      {errors.defaultBU}
+                    <Typography sx={errText}>{errors.defaultBU}</Typography>
+                  )}
+                </Grid>
+              )}
+
+              {/* User Type */}
+              {show("User Type") && (
+                <Grid size={{ xs: 12, sm: 6 }}>
+                  <CommonAppSelect
+                    label={userTypeLabel}
+                    value={selectedType}
+                    onChange={handleUserTypeChange}
+                    options={userTypes}
+                    valueKey="id"
+                    labelKey="client_alias"
+                    error={Boolean(errors.selectedType)}
+                    required={req("User Type")}
+                  />
+                  {errors.selectedType && (
+                    <Typography sx={errText}>{errors.selectedType}</Typography>
+                  )}
+                </Grid>
+              )}
+
+              {/* Department */}
+              {show("Department") && (
+                <Grid size={{ xs: 12, sm: 6 }}>
+                  <CommonAppSelect
+                    label={departmentLabel}
+                    value={selectedDept}
+                    onChange={(e) => setSelectedDept(e.target.value)}
+                    options={departments}
+                    valueKey="id"
+                    labelKey="dept_name"
+                    error={Boolean(errors.selectedDept)}
+                    required={req("Department")}
+                  />
+                  {errors.selectedDept && (
+                    <Typography sx={errText}>{errors.selectedDept}</Typography>
+                  )}
+                </Grid>
+              )}
+
+              {/* Designation */}
+              {show("Designation") && (
+                <Grid size={{ xs: 12, sm: 6 }}>
+                  <CommonAppSelect
+                    label={desigLabel}
+                    value={selectedDesig}
+                    onChange={(e) => setSelectedDesig(e.target.value)}
+                    options={designations}
+                    valueKey="id"
+                    labelKey="desig_name"
+                    error={Boolean(errors.selectedDesig)}
+                    required={req("Designation")}
+                  />
+                  {errors.selectedDesig && (
+                    <Typography sx={errText}>{errors.selectedDesig}</Typography>
+                  )}
+                </Grid>
+              )}
+
+              {/* Title */}
+              {show("Title") && (
+                <Grid size={{ xs: 12, sm: 6 }}>
+                  <CommonAppSelect
+                    label={lbl("Title", "Title")}
+                    value={selectedTitle}
+                    onChange={(e) => setSelectedTitle(e.target.value)}
+                    options={titles}
+                    valueKey="id"
+                    labelKey="title_name"
+                    error={Boolean(errors.selectedTitle)}
+                    required={req("Title")}
+                  />
+                  {errors.selectedTitle && (
+                    <Typography sx={errText}>{errors.selectedTitle}</Typography>
+                  )}
+                </Grid>
+              )}
+
+              {/* Employee Code */}
+              {show("Employee Code") && (
+                <Grid size={{ xs: 12, sm: 6 }}>
+                  <TextField
+                    label={lbl("Employee Code", "Employee Code")}
+                    fullWidth
+                    size="small"
+                    value={employeeCode}
+                    required={req("Employee Code")}
+                    onBlur={(e) => checkEmpCodeDuplicate(e.target.value)}
+                    onChange={(e) => {
+                      const onlyText = e.target.value.replace(/^\s+/, "");
+                      setEmployeeCode(onlyText);
+                    }}
+                    error={Boolean(
+                      errors.employeeCode || duplicateErrors.employeeCode,
+                    )}
+                    helperText={
+                      errors.employeeCode || duplicateErrors.employeeCode
+                    }
+                  />
+                </Grid>
+              )}
+
+              {/* First Name */}
+              {show("First Name") && (
+                <Grid size={{ xs: 12, sm: 6 }}>
+                  <TextField
+                    label={lbl("First Name", "First Name")}
+                    fullWidth
+                    size="small"
+                    value={fullName}
+                    onChange={(e) => {
+                      const onlyText = e.target.value.replace(/^\s+/, "");
+                      handleFirstNameChange(onlyText);
+                    }}
+                    error={Boolean(errors.fullName)}
+                    helperText={errors.fullName}
+                    required={req("First Name")}
+                  />
+                </Grid>
+              )}
+
+              {/* Last Name */}
+              {show("Last Name") && (
+                <Grid size={{ xs: 12, sm: 6 }}>
+                  <TextField
+                    label={lbl("Last Name", "Last Name")}
+                    fullWidth
+                    size="small"
+                    value={lastName}
+                    required={req("Last Name")}
+                    onChange={(e) => {
+                      const onlyText = e.target.value.replace(/^\s+/, "");
+                      handleLastNameChange(onlyText);
+                    }}
+                  />
+                </Grid>
+              )}
+
+              {/* Mobile */}
+              {show("Mobile") && (
+                <Grid size={{ xs: 12, sm: 6 }}>
+                  <Box display="flex" alignItems="center" gap={1}>
+                    <Checkbox
+                      checked={useMobile}
+                      onChange={handleMobileCheck}
+                    />
+                    <TextField
+                      size="small"
+                      label={lbl("Mobile", "Mobile")}
+                      value={mobileNum}
+                      onChange={(e) => {
+                        const value = e.target.value.replace(/\D/g, "");
+                        setMobileNum(value);
+                        if (useMobile) setUserId(value);
+                      }}
+                      onBlur={(e) => checkMobileDuplicate(e.target.value)}
+                      inputProps={{
+                        inputMode: "numeric",
+                        pattern: "[0-9]*",
+                        maxLength: 10,
+                      }}
+                      fullWidth
+                      error={Boolean(
+                        errors.mobileNum || duplicateErrors.mobileNum,
+                      )}
+                      helperText={errors.mobileNum || duplicateErrors.mobileNum}
+                      required={req("Mobile")}
+                    />
+                  </Box>
+                </Grid>
+              )}
+
+              {/* Email */}
+              {show("Email") && (
+                <Grid size={{ xs: 12, sm: 6 }}>
+                  <Box display="flex" alignItems="center" gap={1}>
+                    <Checkbox checked={useEmail} onChange={handleEmailCheck} />
+                    <TextField
+                      size="small"
+                      label={lbl("Email", "Email")}
+                      value={email}
+                      onBlur={(e) => checkEmailDuplicate(e.target.value)}
+                      onChange={(e) => {
+                        const onlyText = e.target.value.replace(/^\s+/, "");
+                        setEmail(onlyText);
+                        if (useEmail) setUserId(onlyText);
+                      }}
+                      fullWidth
+                      error={Boolean(errors.email || duplicateErrors.email)}
+                      helperText={errors.email || duplicateErrors.email}
+                      required={req("Email")}
+                    />
+                  </Box>
+                </Grid>
+              )}
+
+              {/* Date of Birth */}
+              {show("Date Of Birth") && (
+                <Grid size={{ xs: 12, sm: 6 }}>
+                  <LocalizationProvider dateAdapter={AdapterDayjs}>
+                    <DatePicker
+                      label={lbl("Date Of Birth", "Date of Birth")}
+                      format="DD MMM YYYY"
+                      maxDate={dayjs()}
+                      value={dateOfBirth ? dayjs(dateOfBirth) : null}
+                      onChange={(newValue) => {
+                        setDateOfBirth(
+                          newValue ? newValue.format("YYYY-MM-DD") : "",
+                        );
+                      }}
+                      slotProps={{
+                        textField: {
+                          fullWidth: true,
+                          size: "small",
+                          required: req("Date Of Birth"),
+                          error: Boolean(errors.dateOfBirth),
+                          helperText: errors.dateOfBirth,
+                        },
+                      }}
+                    />
+                  </LocalizationProvider>
+                </Grid>
+              )}
+
+              {/* Any Other Reference */}
+              {show("Any Other Reference") && (
+                <Grid size={{ xs: 12, sm: 6 }}>
+                  <TextField
+                    size="small"
+                    label={lbl("Any Other Reference", "Any Other Reference")}
+                    fullWidth
+                    value={otherRef}
+                    required={req("Any Other Reference")}
+                    error={Boolean(errors.otherRef)}
+                    helperText={errors.otherRef}
+                    onChange={(e) => {
+                      const onlyText = e.target.value.replace(/^\s+/, "");
+                      setOtherRef(onlyText);
+                    }}
+                  />
+                </Grid>
+              )}
+
+              {/* Date of Joining */}
+              {show("Date Of Joining") && (
+                <Grid size={{ xs: 12, sm: 6 }}>
+                  <LocalizationProvider dateAdapter={AdapterDayjs}>
+                    <DatePicker
+                      label={lbl("Date Of Joining", "Date of Joining")}
+                      format="DD MMM YYYY"
+                      maxDate={dayjs()}
+                      value={dateOfJoin ? dayjs(dateOfJoin) : null}
+                      onChange={(newValue) => {
+                        setDateOfJoin(
+                          newValue ? newValue.format("YYYY-MM-DD") : "",
+                        );
+                      }}
+                      slotProps={{
+                        textField: {
+                          fullWidth: true,
+                          size: "small",
+                          required: req("Date Of Joining"),
+                          error: Boolean(errors.dateOfJoin),
+                          helperText: errors.dateOfJoin,
+                        },
+                      }}
+                    />
+                  </LocalizationProvider>
+                </Grid>
+              )}
+
+              {/* Employee Type */}
+              {show("Employee Type") && (
+                <Grid size={{ xs: 12, sm: 6 }}>
+                  <CommonAppSelect
+                    label={lbl("Employee Type", "Employee Type")}
+                    value={employeeType}
+                    onChange={(e) => setEmployeeType(e.target.value)}
+                    options={empTypes}
+                    valueKey="id"
+                    labelKey="type"
+                    error={Boolean(errors.employeeType)}
+                    required={req("Employee Type")}
+                  />
+                  {errors.employeeType && (
+                    <Typography sx={errText}>{errors.employeeType}</Typography>
+                  )}
+                </Grid>
+              )}
+
+              {/* Employee Status */}
+              {show("Employee Status") && (
+                <Grid size={{ xs: 12, sm: 6 }}>
+                  <CommonAppSelect
+                    label={lbl("Employee Status", "Employee Status")}
+                    value={employeeStatus}
+                    onChange={(e) => setEmployeeStatus(e.target.value)}
+                    options={empStatusList}
+                    valueKey="id"
+                    labelKey="emp_stat"
+                    error={Boolean(errors.employeeStatus)}
+                    required={req("Employee Status")}
+                  />
+                  {errors.employeeStatus && (
+                    <Typography sx={errText}>
+                      {errors.employeeStatus}
                     </Typography>
                   )}
                 </Grid>
+              )}
 
-              <Grid size={{ xs: 12, sm: 6 }}>
-                <CommonAppSelect
-                  label={`${userLabel} Type`}
-                  value={selectedType}
-                  //   onChange={handleUserTypeChange}
-                  onChange={handleUserTypeChange}
-                  options={userTypes}
-                  valueKey="id"
-                  labelKey="client_alias"
-                  error={Boolean(errors.selectedType)}
-                  required={true}
-                />
-                {errors.selectedType && (
-                  <Typography sx={{ color: "#d32f2f", fontSize: "9px", ml: 1 }}>
-                    {errors.selectedType}
-                  </Typography>
-                )}
-              </Grid>
-
-              <Grid size={{ xs: 12, sm: 6 }}>
-                <CommonAppSelect
-                  label={departmentLabel}
-                  value={selectedDept}
-                  onChange={(e) => setSelectedDept(e.target.value)}
-                  options={departments}
-                  valueKey="id"
-                  labelKey="dept_name"
-                  error={Boolean(errors.selectedDept)}
-                  required={true}
-                />
-                {errors.selectedDept && (
-                  <Typography sx={{ color: "#d32f2f", fontSize: "9px", ml: 1 }}>
-                    {errors.selectedDept}
-                  </Typography>
-                )}
-              </Grid>
-
-              <Grid size={{ xs: 12, sm: 6 }}>
-                <CommonAppSelect
-                  label={desigLabel}
-                  value={selectedDesig}
-                  onChange={(e) => setSelectedDesig(e.target.value)}
-                  options={designations}
-                  valueKey="id"
-                  labelKey="desig_name"
-                  error={Boolean(errors.selectedDesig)}
-                  required={true}
-                />
-                {errors.selectedDesig && (
-                  <Typography sx={{ color: "#d32f2f", fontSize: "9px", ml: 1 }}>
-                    {errors.selectedDesig}
-                  </Typography>
-                )}
-              </Grid>
-
-              <Grid size={{ xs: 12, sm: 6 }}>
-                <CommonAppSelect
-                  label="Title"
-                  value={selectedTitle}
-                  onChange={(e) => setSelectedTitle(e.target.value)}
-                  options={titles}
-                  valueKey="id"
-                  labelKey="title_name"
-                  error={Boolean(errors.selectedTitle)}
-                  required={true}
-                />
-                {errors.selectedTitle && (
-                  <Typography sx={{ color: "#d32f2f", fontSize: "9px", ml: 1 }}>
-                    {errors.selectedTitle}
-                  </Typography>
-                )}
-              </Grid>
-
-              <Grid size={{ xs: 12, sm: 6 }}>
-                <TextField
-                  label="Employee Code"
-                  fullWidth
-                  size="small"
-                  value={employeeCode}
-                  required
-                  onBlur={(e) => checkEmpCodeDuplicate(e.target.value)}
-                  onChange={(e) => {
-                    const onlyText = e.target.value.replace(/^\s+/, "");
-                    setEmployeeCode(onlyText);
-                  }}
-                  error={Boolean(
-                    errors.employeeCode || duplicateErrors.employeeCode,
-                  )}
-                  helperText={
-                    errors.employeeCode || duplicateErrors.employeeCode
-                  }
-                />
-              </Grid>
-
-              <Grid size={{ xs: 12, sm: 6 }}>
-                <TextField
-                  label="First Name"
-                  fullWidth
-                  size="small"
-                  value={fullName}
-                  onChange={(e) => {
-                    const onlyText = e.target.value.replace(/^\s+/, "");
-                    handleFirstNameChange(onlyText);
-                  }}
-                  error={Boolean(errors.fullName)}
-                  helperText={errors.fullName}
-                  required
-                />
-              </Grid>
-
-              <Grid size={{ xs: 12, sm: 6 }}>
-                <TextField
-                  label="Last Name"
-                  fullWidth
-                  size="small"
-                  value={lastName}
-                  onChange={(e) => {
-                    const onlyText = e.target.value.replace(/^\s+/, "");
-                    handleLastNameChange(onlyText);
-                  }}
-                />
-              </Grid>
-
-              <Grid size={{ xs: 12, sm: 6 }}>
-                <Box display="flex" alignItems="center" gap={1}>
-                  <Checkbox checked={useMobile} onChange={handleMobileCheck} />
+              {/* Gross Salary */}
+              {show("Gross Salary") && (
+                <Grid size={{ xs: 12, sm: 6 }}>
                   <TextField
-                    size="small"
-                    label="Mobile"
-                    value={mobileNum}
-                    onChange={(e) => {
-                      const value = e.target.value.replace(/\D/g, "");
-                      setMobileNum(value);
-                      if (useMobile) setUserId(value);
-                    }}
-                    onBlur={(e) => checkMobileDuplicate(e.target.value)}
-                    inputProps={{
-                      inputMode: "numeric",
-                      pattern: "[0-9]*",
-                      maxLength: 10,
-                    }}
+                    label={lbl("Gross Salary", "Gross Salary")}
                     fullWidth
-                    error={Boolean(
-                      errors.mobileNum || duplicateErrors.mobileNum,
-                    )}
-                    helperText={errors.mobileNum || duplicateErrors.mobileNum}
-                    required={true}
-                  />
-                </Box>
-              </Grid>
-
-              <Grid size={{ xs: 12, sm: 6 }}>
-                <Box display="flex" alignItems="center" gap={1}>
-                  <Checkbox checked={useEmail} onChange={handleEmailCheck} />
-                  <TextField
                     size="small"
-                    label="Email"
-                    value={email}
-                    onBlur={(e) => checkEmailDuplicate(e.target.value)}
+                    value={grossSalary}
+                    required={req("Gross Salary")}
+                    onChange={(e) => {
+                      // allow only numbers + optional decimal
+                      const val = e.target.value;
+                      if (/^\d*\.?\d*$/.test(val)) {
+                        setGrossSalary(val);
+                      }
+                    }}
+                    error={Boolean(errors.grossSalary)}
+                    helperText={errors.grossSalary}
+                    inputProps={{ inputMode: "decimal" }}
+                  />
+                </Grid>
+              )}
+
+              {/* Address */}
+              {show("Address") && (
+                <Grid size={{ xs: 12, sm: 12 }}>
+                  <TextField
+                    label={lbl("Address", "Address")}
+                    fullWidth
+                    size="small"
+                    multiline
+                    minRows={3}
+                    value={address}
+                    required={req("Address")}
                     onChange={(e) => {
                       const onlyText = e.target.value.replace(/^\s+/, "");
-                      setEmail(onlyText);
-                      if (useEmail) setUserId(onlyText);
+                      setAddress(onlyText);
                     }}
-                    fullWidth
-                    error={Boolean(errors.email || duplicateErrors.email)}
-                    helperText={errors.email || duplicateErrors.email}
-                    required={true}
+                    error={Boolean(errors.address)}
+                    helperText={errors.address}
                   />
-                </Box>
-              </Grid>
-
-              <Grid size={{ xs: 12, sm: 6 }}>
-                <LocalizationProvider dateAdapter={AdapterDayjs}>
-                  <DatePicker
-                    label="Date of Birth"
-                    format="DD MMM YYYY"
-                    maxDate={dayjs()}
-                    value={dateOfBirth ? dayjs(dateOfBirth) : null}
-                    onChange={(newValue) => {
-                      setDateOfBirth(
-                        newValue ? newValue.format("YYYY-MM-DD") : "",
-                      );
-                    }}
-                    slotProps={{
-                      textField: {
-                        fullWidth: true,
-                        size: "small",
-                        required: true,
-                        error: Boolean(errors.dateOfBirth),
-                        helperText: errors.dateOfBirth,
-                      },
-                    }}
-                  />
-                </LocalizationProvider>
-              </Grid>
-
-              <Grid size={{ xs: 12, sm: 6 }}>
-                <TextField
-                  size="small"
-                  label="Any Other Reference"
-                  fullWidth
-                  value={otherRef}
-                  onChange={(e) => {
-                    const onlyText = e.target.value.replace(/^\s+/, "");
-                    setOtherRef(onlyText);
-                  }}
-                />
-              </Grid>
-
-              <Grid size={{ xs: 12, sm: 6 }}>
-                <LocalizationProvider dateAdapter={AdapterDayjs}>
-                  <DatePicker
-                    label="Date of Joining"
-                    format="DD MMM YYYY"
-                    maxDate={dayjs()}
-                    value={dateOfJoin ? dayjs(dateOfJoin) : null}
-                    onChange={(newValue) => {
-                      setDateOfJoin(
-                        newValue ? newValue.format("YYYY-MM-DD") : "",
-                      );
-                    }}
-                    slotProps={{
-                      textField: {
-                        fullWidth: true,
-                        size: "small",
-                        required: true,
-                        error: Boolean(errors.dateOfJoin),
-                        helperText: errors.dateOfJoin,
-                      },
-                    }}
-                  />
-                </LocalizationProvider>
-              </Grid>
-
-              <Grid size={{ xs: 12, sm: 6 }}>
-                <CommonAppSelect
-                  label="Employee Type"
-                  value={employeeType}
-                  onChange={(e) => setEmployeeType(e.target.value)}
-                  options={empTypes}
-                  valueKey="id"
-                  labelKey="type"
-                  error={Boolean(errors.employeeType)}
-                  required={true}
-                />
-                {errors.employeeType && (
-                  <Typography sx={{ color: "#d32f2f", fontSize: "9px", ml: 1 }}>
-                    {errors.employeeType}
-                  </Typography>
-                )}
-              </Grid>
-
-              <Grid size={{ xs: 12, sm: 6 }}>
-                <CommonAppSelect
-                  label="Employee Status"
-                  value={employeeStatus}
-                  onChange={(e) => setEmployeeStatus(e.target.value)}
-                  options={empStatusList}
-                  valueKey="id"
-                  labelKey="emp_stat"
-                  error={Boolean(errors.employeeStatus)}
-                  required={true}
-                />
-                {errors.employeeStatus && (
-                  <Typography sx={{ color: "#d32f2f", fontSize: "9px", ml: 1 }}>
-                    {errors.employeeStatus}
-                  </Typography>
-                )}
-              </Grid>
-
-              <Grid size={{ xs: 12, sm: 6 }}>
-                <TextField
-                  label="Gross Salary"
-                  fullWidth
-                  size="small"
-                  value={grossSalary}
-                  onChange={(e) => {
-                    // allow only numbers + optional decimal
-                    const val = e.target.value;
-                    if (/^\d*\.?\d*$/.test(val)) {
-                      setGrossSalary(val);
-                    }
-                  }}
-                  error={Boolean(errors.grossSalary)}
-                  helperText={errors.grossSalary}
-                  inputProps={{ inputMode: "decimal" }}
-                />
-              </Grid>
-              <Grid size={{ xs: 12, sm: 12 }}>
-                <TextField
-                  label="Address"
-                  fullWidth
-                  size="small"
-                  multiline
-                  minRows={3}
-                  value={address}
-                  required
-                  onChange={(e) => {
-                    const onlyText = e.target.value.replace(/^\s+/, "");
-                    setAddress(onlyText);
-                  }}
-                  error={Boolean(errors.address)}
-                  helperText={errors.address}
-                />
-              </Grid>
+                </Grid>
+              )}
             </Grid>
           </Box>
 
@@ -1945,26 +2387,29 @@ function AddUser() {
             <Typography className="headerName">
               {territoryLabel} Details
             </Typography>
-            {/* <Divider sx={{ mb: 2 }} /> */}
 
             <Grid container spacing={2}>
-              <Grid size={{ xs: 12, sm: 6 }}>
-                <TextField
-                  label="HQ"
-                  fullWidth
-                  size="small"
-                  value={hq}
-                  onChange={(e) => {
-                    const onlyText = e.target.value.replace(/^\s+/, "");
-                    setHQ(onlyText);
-                  }}
-                  error={Boolean(errors.hq)}
-                  helperText={errors.hq}
-                  required
-                />
-              </Grid>
+              {/* HQ */}
+              {show("HQ") && (
+                <Grid size={{ xs: 12, sm: 6 }}>
+                  <TextField
+                    label={lbl("HQ", "HQ")}
+                    fullWidth
+                    size="small"
+                    value={hq}
+                    onChange={(e) => {
+                      const onlyText = e.target.value.replace(/^\s+/, "");
+                      setHQ(onlyText);
+                    }}
+                    error={Boolean(errors.hq)}
+                    helperText={errors.hq}
+                    required={req("HQ")}
+                  />
+                </Grid>
+              )}
 
-              {showZone && (
+              {/* Zone */}
+              {showZone && show("Zone") && (
                 <Grid size={{ xs: 12, sm: 6 }}>
                   <CommonAppSelect
                     label={zonelabel}
@@ -1975,19 +2420,16 @@ function AddUser() {
                     valueKey="id"
                     labelKey="zone_name"
                     error={Boolean(errors.zone)}
-                    required={true}
+                    required={req("Zone")}
                   />
                   {errors.zone && (
-                    <Typography
-                      sx={{ color: "#d32f2f", fontSize: "9px", ml: 1 }}
-                    >
-                      {errors.zone}
-                    </Typography>
+                    <Typography sx={errText}>{errors.zone}</Typography>
                   )}
                 </Grid>
               )}
 
-              {showRegion && (
+              {/* Region */}
+              {showRegion && show("Region") && (
                 <Grid size={{ xs: 12, sm: 6 }}>
                   <CommonAppSelect
                     label={regLabel}
@@ -1998,19 +2440,16 @@ function AddUser() {
                     valueKey="id"
                     labelKey="reg_name"
                     error={Boolean(errors.region)}
-                    required={true}
+                    required={req("Region")}
                   />
                   {errors.region && (
-                    <Typography
-                      sx={{ color: "#d32f2f", fontSize: "9px", ml: 1 }}
-                    >
-                      {errors.region}
-                    </Typography>
+                    <Typography sx={errText}>{errors.region}</Typography>
                   )}
                 </Grid>
               )}
 
-              {showArea && (
+              {/* Area */}
+              {showArea && show("Area") && (
                 <Grid size={{ xs: 12, sm: 6 }}>
                   <CommonAppSelect
                     label={areaLabel}
@@ -2021,19 +2460,16 @@ function AddUser() {
                     valueKey="id"
                     labelKey="area_name"
                     error={Boolean(errors.area)}
-                    required={true}
+                    required={req("Area")}
                   />
                   {errors.area && (
-                    <Typography
-                      sx={{ color: "#d32f2f", fontSize: "9px", ml: 1 }}
-                    >
-                      {errors.area}
-                    </Typography>
+                    <Typography sx={errText}>{errors.area}</Typography>
                   )}
                 </Grid>
               )}
 
-              {showTerritory && (
+              {/* Territory */}
+              {showTerritory && show("Territory") && (
                 <Grid size={{ xs: 12, sm: 6 }}>
                   <CommonAppSelect
                     label={territoryLabel}
@@ -2044,21 +2480,19 @@ function AddUser() {
                     valueKey="id"
                     labelKey="ter_name"
                     error={Boolean(errors.territory)}
-                    required={true}
+                    required={req("Territory")}
                   />
                   {errors.territory && (
-                    <Typography
-                      sx={{ color: "#d32f2f", fontSize: "9px", ml: 1 }}
-                    >
-                      {errors.territory}
-                    </Typography>
+                    <Typography sx={errText}>{errors.territory}</Typography>
                   )}
                 </Grid>
               )}
-              {showBeat && (
+
+              {/* Beat Assigned */}
+              {showBeat && show("Beat Assigned") && (
                 <Grid size={{ xs: 12, sm: 6 }}>
                   <CommonAppSelect
-                    label="Beats Assigned"
+                    label={lbl("Beat Assigned", "Beats Assigned")}
                     value={selectedBeats}
                     onChange={(e) => setSelectedBeats(e.target.value)}
                     multiple
@@ -2066,56 +2500,153 @@ function AddUser() {
                     valueKey="id"
                     labelKey="beat_name"
                     error={Boolean(errors.beat)}
-                    required={true}
+                    required={req("Beat Assigned")}
                   />
                   {errors.beat && (
-                    <Typography
-                      sx={{ color: "#d32f2f", fontSize: "9px", ml: 1 }}
-                    >
-                      {errors.beat}
-                    </Typography>
+                    <Typography sx={errText}>{errors.beat}</Typography>
                   )}
                 </Grid>
               )}
 
-              <Grid size={{ xs: 12, sm: 6 }}>
-                <CommonAppSelect
-                  label="Report To Type"
-                  value={selectedReportType}
-                  onChange={(e) => setSelectedReportType(e.target.value)}
-                  options={reportToTypeOptions}
-                  disabled={!selectedType}
-                  valueKey="id"
-                  labelKey="client_alias"
-                  error={Boolean(errors.reportType)}
-                  required={true}
-                />
-                {errors.reportType && (
-                  <Typography sx={{ color: "#d32f2f", fontSize: "9px", ml: 1 }}>
-                    {errors.reportType}
-                  </Typography>
-                )}
-              </Grid>
+              {/* Reporting To Type */}
+              {show("Reporting To Type") && (
+                <Grid size={{ xs: 12, sm: 6 }}>
+                  <CommonAppSelect
+                    label={lbl("Reporting To Type", "Report To Type")}
+                    value={selectedReportType}
+                    onChange={(e) => setSelectedReportType(e.target.value)}
+                    options={reportToTypeOptions}
+                    disabled={!selectedType}
+                    valueKey="id"
+                    labelKey="client_alias"
+                    error={Boolean(errors.reportType)}
+                    required={req("Reporting To Type")}
+                  />
+                  {errors.reportType && (
+                    <Typography sx={errText}>{errors.reportType}</Typography>
+                  )}
+                </Grid>
+              )}
 
-              <Grid size={{ xs: 12, sm: 6 }}>
-                <CommonAppSelect
-                  label="Reporting To"
-                  value={selectedReportTo}
-                  onChange={(e) => setSelectedReportTo(e.target.value)}
-                  options={reportToUsers}
-                  valueKey="id"
-                  labelKey="full_name"
-                  disabled={!selectedReportType}
-                  required={true}
-                  error={Boolean(errors.reportTo)}
-                />
-                {errors.reportTo && (
-                  <Typography sx={{ color: "#d32f2f", fontSize: "9px", ml: 1 }}>
-                    {errors.reportTo}
-                  </Typography>
-                )}
-              </Grid>
+              {/* Reporting To */}
+              {show("Reporting To") && (
+                <Grid size={{ xs: 12, sm: 6 }}>
+                  <CommonAppSelect
+                    label={lbl("Reporting To", "Reporting To")}
+                    value={selectedReportTo}
+                    onChange={(e) => setSelectedReportTo(e.target.value)}
+                    options={reportToUsers}
+                    valueKey="id"
+                    labelKey="full_name"
+                    disabled={!selectedReportType}
+                    required={req("Reporting To")}
+                    error={Boolean(errors.reportTo)}
+                  />
+                  {errors.reportTo && (
+                    <Typography sx={errText}>{errors.reportTo}</Typography>
+                  )}
+                </Grid>
+              )}
+
+              {/* Direct Manager To Type */}
+              {show("Direct Manager To Type") && (
+                <Grid size={{ xs: 12, sm: 6 }}>
+                  <CommonAppSelect
+                    label={lbl(
+                      "Direct Manager To Type",
+                      "Direct Manager To Type",
+                    )}
+                    value={drMgrType}
+                    onChange={(e) => {
+                      setDrMgrType(e.target.value);
+                      setDrMgrId("");
+                      setDrMgrUsers([]);
+                    }}
+                    options={reportToTypeOptions}
+                    disabled={!selectedType}
+                    valueKey="id"
+                    labelKey="client_alias"
+                    error={Boolean(errors.drMgrType)}
+                    required={req("Direct Manager To Type")}
+                  />
+                  {errors.drMgrType && (
+                    <Typography sx={errText}>{errors.drMgrType}</Typography>
+                  )}
+                </Grid>
+              )}
+
+              {/* Direct Manager To */}
+              {show("Direct Manager To") && (
+                <Grid size={{ xs: 12, sm: 6 }}>
+                  <CommonAppSelect
+                    label={lbl("Direct Manager To", "Direct Manager To")}
+                    value={drMgrId}
+                    onChange={(e) => setDrMgrId(e.target.value)}
+                    options={drMgrUsers}
+                    valueKey="id"
+                    labelKey="full_name"
+                    disabled={!drMgrType}
+                    required={req("Direct Manager To")}
+                    error={Boolean(errors.drMgrId)}
+                  />
+                  {errors.drMgrId && (
+                    <Typography sx={errText}>{errors.drMgrId}</Typography>
+                  )}
+                </Grid>
+              )}
+
+              {/* HCP Call Rate (user types 8, 9, 10 only) */}
+              {showRates && show("HCP Call Rate") && (
+                <Grid size={{ xs: 12, sm: 6 }}>
+                  <TextField
+                    label={lbl("HCP Call Rate", "HCP Call Rate")}
+                    fullWidth
+                    size="small"
+                    value={hcpRate}
+                    onChange={numericChange(setHcpRate)}
+                    error={Boolean(errors.hcpRate)}
+                    helperText={errors.hcpRate}
+                    inputProps={{ inputMode: "decimal" }}
+                    required={req("HCP Call Rate")}
+                  />
+                </Grid>
+              )}
+
+              {/* POS Call Rate (user types 8, 9, 10 only) */}
+              {showRates && show("POS Call Rate") && (
+                <Grid size={{ xs: 12, sm: 6 }}>
+                  <TextField
+                    label={lbl("POS Call Rate", "POS Call Rate")}
+                    fullWidth
+                    size="small"
+                    value={posRate}
+                    onChange={numericChange(setPosRate)}
+                    error={Boolean(errors.posRate)}
+                    helperText={errors.posRate}
+                    inputProps={{ inputMode: "decimal" }}
+                    required={req("POS Call Rate")}
+                  />
+                </Grid>
+              )}
+
+              {/* Coaching Target (hidden for user types 9 and 11) */}
+              {showCoaching && show("Coaching Target") && (
+                <Grid size={{ xs: 12, sm: 6 }}>
+                  <TextField
+                    label={lbl("Coaching Target", "Coaching Target")}
+                    fullWidth
+                    size="small"
+                    value={coachingTgt}
+                    onChange={numericChange(setCoachingTgt)}
+                    error={Boolean(errors.coachingTgt)}
+                    helperText={errors.coachingTgt}
+                    inputProps={{ inputMode: "decimal" }}
+                    required={req("Coaching Target")}
+                  />
+                </Grid>
+              )}
             </Grid>
+
             {Number(flag) === 0 && [0, 1, 2].includes(Number(accStat)) && (
               <Button
                 variant="contained"
@@ -2171,332 +2702,401 @@ function AddUser() {
         >
           <Box className="bodyDiv">
             <Typography className="headerName">Login Details</Typography>
-            {/* <Divider sx={{ mb: 2 }} /> */}
 
             <Grid container spacing={2}>
               {/* LEFT SIDE */}
               <Grid size={{ xs: 12, sm: 6 }}>
-                <TextField
-                  label={`${userLabel} Id`}
-                  fullWidth
-                  size="small"
-                  value={userId}
-                  onChange={(e) => {
-                    const onlyText = e.target.value.replace(/^\s+/, "");
-                    setUserId(onlyText);
-                  }}
-                  error={Boolean(errors.userId)}
-                  helperText={errors.userId}
-                  InputProps={{ readOnly: true }}
-                  required
-                />
+                {show("User ID") && (
+                  <TextField
+                    label={lbl("User ID", `${userLabel} Id`)}
+                    fullWidth
+                    size="small"
+                    value={userId}
+                    onChange={(e) => {
+                      const onlyText = e.target.value.replace(/^\s+/, "");
+                      setUserId(onlyText);
+                    }}
+                    error={Boolean(errors.userId)}
+                    helperText={errors.userId}
+                    InputProps={{ readOnly: true }}
+                    required={req("User ID")}
+                  />
+                )}
 
-                <TextField
-                  label="Password"
-                  fullWidth
-                  size="small"
-                  type="password"
-                  value={password}
-                  onChange={(e) => {
-                    const onlyText = e.target.value.replace(/\s+/g, "");
-                    setPassword(onlyText);
-                  }}
-                  onBlur={(e) => {
-                    const val = e.target.value.trim();
+                {show("Password") && (
+                  <TextField
+                    label={lbl("Password", "Password")}
+                    fullWidth
+                    size="small"
+                    type="password"
+                    required={!id && req("Password")}
+                    value={password}
+                    onChange={(e) => {
+                      const onlyText = e.target.value.replace(/\s+/g, "");
+                      setPassword(onlyText);
+                    }}
+                    onBlur={(e) => {
+                      const val = e.target.value.trim();
 
-                    // No value entered
-                    if (!val) {
-                      if (!id) {
-                        // ADD USER: password is mandatory
-                        setErrors((prev) => ({
-                          ...prev,
-                          password: "Password is required",
-                        }));
-                      } else {
-                        // UPDATE USER: password optional, clear any stale error
-                        setErrors((prev) => {
-                          const e2 = { ...prev };
+                      // No value entered
+                      if (!val) {
+                        if (!id && req("Password")) {
+                          // ADD USER: password is mandatory
+                          setErrors((prev) => ({
+                            ...prev,
+                            password: `${lbl("Password", "Password")} is required`,
+                          }));
+                        } else {
+                          // UPDATE USER (or optional): clear any stale error
+                          setErrors((prev) => {
+                            const e2 = { ...prev };
+                            delete e2.password;
+                            return e2;
+                          });
+                        }
+                        return;
+                      }
+
+                      const pwdCheck = checkPasswordValidation(val);
+                      setErrors((prev) => {
+                        const e2 = { ...prev };
+                        if (pwdCheck !== 1) {
+                          e2.password = pwdCheck;
+                        } else {
                           delete e2.password;
-                          return e2;
-                        });
+                        }
+                        return e2;
+                      });
+                    }}
+                    error={Boolean(errors.password)}
+                    helperText={errors.password}
+                    sx={{ mt: 2 }}
+                  />
+                )}
+
+                {show("Confirm Password") && (
+                  <TextField
+                    label={lbl("Confirm Password", "Confirm Password")}
+                    fullWidth
+                    size="small"
+                    type="password"
+                    required={!id && req("Confirm Password")}
+                    value={confirmPassword}
+                    onChange={(e) => {
+                      const onlyText = e.target.value.replace(/\s+/g, "");
+                      setConfirmPassword(onlyText);
+                    }}
+                    onBlur={(e) => {
+                      const val = e.target.value.trim();
+
+                      // No value entered
+                      if (!val) {
+                        if (!id && req("Confirm Password")) {
+                          // ADD USER: confirm password is mandatory
+                          setErrors((prev) => ({
+                            ...prev,
+                            confirmPassword: `${lbl("Confirm Password", "Confirm Password")} is required`,
+                          }));
+                        } else if (password) {
+                          // only required once they've started typing a new password
+                          setErrors((prev) => ({
+                            ...prev,
+                            confirmPassword:
+                              "Both password fields are required",
+                          }));
+                        } else {
+                          setErrors((prev) => {
+                            const e2 = { ...prev };
+                            delete e2.confirmPassword;
+                            return e2;
+                          });
+                        }
+                        return;
                       }
-                      return;
-                    }
 
-                    const pwdCheck = checkPasswordValidation(val);
-                    setErrors((prev) => {
-                      const e2 = { ...prev };
-                      if (pwdCheck !== 1) {
-                        e2.password = pwdCheck;
-                      } else {
-                        delete e2.password;
-                      }
-                      return e2;
-                    });
-                  }}
-                  error={Boolean(errors.password)}
-                  helperText={errors.password}
-                  sx={{ mt: 2 }}
-                />
-
-                <TextField
-                  label="Confirm Password"
-                  fullWidth
-                  size="small"
-                  type="password"
-                  value={confirmPassword}
-                  onChange={(e) => {
-                    const onlyText = e.target.value.replace(/\s+/g, "");
-                    setConfirmPassword(onlyText);
-                  }}
-                  onBlur={(e) => {
-                    const val = e.target.value.trim();
-
-                    // No value entered
-                    if (!val) {
-                      if (!id) {
-                        // ADD USER: confirm password is mandatory
-                        setErrors((prev) => ({
-                          ...prev,
-                          confirmPassword: "Confirm Password is required",
-                        }));
-                      } else if (password) {
-                        // UPDATE USER: only required if they've started typing a new password
-                        setErrors((prev) => ({
-                          ...prev,
-                          confirmPassword: "Both password fields are required",
-                        }));
-                      } else {
-                        setErrors((prev) => {
-                          const e2 = { ...prev };
+                      setErrors((prev) => {
+                        const e2 = { ...prev };
+                        if (password !== val) {
+                          e2.confirmPassword =
+                            "Password & Confirm Password does not match";
+                        } else {
                           delete e2.confirmPassword;
-                          return e2;
-                        });
-                      }
-                      return;
-                    }
+                        }
+                        return e2;
+                      });
+                    }}
+                    error={Boolean(errors.confirmPassword)}
+                    helperText={errors.confirmPassword}
+                    sx={{ mt: 2 }}
+                  />
+                )}
 
-                    setErrors((prev) => {
-                      const e2 = { ...prev };
-                      if (password !== val) {
-                        e2.confirmPassword =
-                          "Password & Confirm Password does not match";
-                      } else {
-                        delete e2.confirmPassword;
-                      }
-                      return e2;
-                    });
-                  }}
-                  error={Boolean(errors.confirmPassword)}
-                  helperText={errors.confirmPassword}
-                  sx={{ mt: 2 }}
-                />
+                {(show("Web Access") || show("App Access")) && (
+                  <Typography className="headerName">App Login</Typography>
+                )}
 
-                <Typography className="headerName">App Login</Typography>
+                {show("Web Access") && (
+                  <Box sx={{ display: "flex", alignItems: "center", mt: 1 }}>
+                    <Typography sx={{ width: "120px" }}>
+                      {lbl("Web Access", "Web Access")}:
+                    </Typography>
+                    <label>
+                      <input
+                        type="radio"
+                        checked={webAccess === "yes"}
+                        onChange={() => setWebAccess("yes")}
+                      />{" "}
+                      Yes
+                    </label>
+                    <label style={{ marginLeft: "15px" }}>
+                      <input
+                        type="radio"
+                        checked={webAccess === "no"}
+                        onChange={() => setWebAccess("no")}
+                      />{" "}
+                      No
+                    </label>
+                  </Box>
+                )}
 
-                <Box sx={{ display: "flex", alignItems: "center", mt: 1 }}>
-                  <Typography sx={{ width: "120px" }}>Web Access:</Typography>
-                  <label>
-                    <input
-                      type="radio"
-                      checked={webAccess === "yes"}
-                      onChange={() => setWebAccess("yes")}
-                    />{" "}
-                    Yes
-                  </label>
-                  <label style={{ marginLeft: "15px" }}>
-                    <input
-                      type="radio"
-                      checked={webAccess === "no"}
-                      onChange={() => setWebAccess("no")}
-                    />{" "}
-                    No
-                  </label>
-                </Box>
-
-                <Box sx={{ display: "flex", alignItems: "center", mt: 1 }}>
-                  <Typography sx={{ width: "120px" }}>App Access:</Typography>
-                  <label>
-                    <input
-                      type="radio"
-                      checked={appAccess === "yes"}
-                      onChange={() => setAppAccess("yes")}
-                    />{" "}
-                    Yes
-                  </label>
-                  <label style={{ marginLeft: "15px" }}>
-                    <input
-                      type="radio"
-                      checked={appAccess === "no"}
-                      onChange={() => setAppAccess("no")}
-                    />{" "}
-                    No
-                  </label>
-                </Box>
+                {show("App Access") && (
+                  <Box sx={{ display: "flex", alignItems: "center", mt: 1 }}>
+                    <Typography sx={{ width: "120px" }}>
+                      {lbl("App Access", "App Access")}:
+                    </Typography>
+                    <label>
+                      <input
+                        type="radio"
+                        checked={appAccess === "yes"}
+                        onChange={() => setAppAccess("yes")}
+                      />{" "}
+                      Yes
+                    </label>
+                    <label style={{ marginLeft: "15px" }}>
+                      <input
+                        type="radio"
+                        checked={appAccess === "no"}
+                        onChange={() => setAppAccess("no")}
+                      />{" "}
+                      No
+                    </label>
+                  </Box>
+                )}
 
                 {id > 0 && (
                   <>
-                    <Box sx={{ display: "flex", alignItems: "center", mt: 1 }}>
-                      <Typography sx={{ width: "150px" }}>
-                        App Configured status
-                      </Typography>
-                      {appConfigStatus === 1 ? (
-                        <FaThumbsUp size={28} color="green" />
-                      ) : (
-                        <FaThumbsDown size={28} color="red" />
-                      )}
-                    </Box>
+                    {show("App Configured Status") && (
+                      <Box
+                        sx={{ display: "flex", alignItems: "center", mt: 1 }}
+                      >
+                        <Typography sx={{ width: "150px" }}>
+                          {lbl(
+                            "App Configured Status",
+                            "App Configured status",
+                          )}
+                        </Typography>
+                        {appConfigStatus === 1 ? (
+                          <FaThumbsUp size={28} color="green" />
+                        ) : (
+                          <FaThumbsDown size={28} color="red" />
+                        )}
+                      </Box>
+                    )}
 
-                    <Box sx={{ display: "flex", alignItems: "center", mt: 1 }}>
-                      <Typography>
-                        Last Web Login: {formatDate(lastWebLogin)}
-                      </Typography>
-                    </Box>
+                    {show("Last Web Login") && (
+                      <Box
+                        sx={{ display: "flex", alignItems: "center", mt: 1 }}
+                      >
+                        <Typography>
+                          {lbl("Last Web Login", "Last Web Login")}:{" "}
+                          {formatDate(lastWebLogin)}
+                        </Typography>
+                      </Box>
+                    )}
 
-                    <Box sx={{ display: "flex", alignItems: "center", mt: 1 }}>
-                      <Typography>
-                        Last App Login: {formatDate(lastAppLogin)}
-                      </Typography>
-                    </Box>
+                    {show("Last App Login") && (
+                      <Box
+                        sx={{ display: "flex", alignItems: "center", mt: 1 }}
+                      >
+                        <Typography>
+                          {lbl("Last App Login", "Last App Login")}:{" "}
+                          {formatDate(lastAppLogin)}
+                        </Typography>
+                      </Box>
+                    )}
 
-                    <Box sx={{ display: "flex", alignItems: "center", mt: 1 }}>
-                      <Typography>
-                        Mobile App Version: {appVersion || ""}
-                      </Typography>
-                    </Box>
+                    {show("Mobile App Version") && (
+                      <Box
+                        sx={{ display: "flex", alignItems: "center", mt: 1 }}
+                      >
+                        <Typography>
+                          {lbl("Mobile App Version", "Mobile App Version")}:{" "}
+                          {appVersion || ""}
+                        </Typography>
+                      </Box>
+                    )}
 
-                    <Box sx={{ display: "flex", alignItems: "center", mt: 1 }}>
-                      <Typography>Auth Key: {authKey || ""}</Typography>
-                    </Box>
+                    {show("Auth Key") && (
+                      <Box
+                        sx={{ display: "flex", alignItems: "center", mt: 1 }}
+                      >
+                        <Typography>
+                          {lbl("Auth Key", "Auth Key")}: {authKey || ""}
+                        </Typography>
+                      </Box>
+                    )}
 
-                    <Box sx={{ display: "flex", alignItems: "center", mt: 1 }}>
-                      <Typography>OTP: {otp || ""}</Typography>
-                    </Box>
-
-                    <Box
-                      sx={{ display: "flex", alignItems: "center", mt: 1 }}
-                    ></Box>
+                    {show("App OTP") && (
+                      <Box
+                        sx={{ display: "flex", alignItems: "center", mt: 1 }}
+                      >
+                        <Typography>
+                          {lbl("App OTP", "OTP")}: {otp || ""}
+                        </Typography>
+                      </Box>
+                    )}
                   </>
                 )}
               </Grid>
 
               {/* RIGHT SIDE */}
               <Grid size={{ xs: 12, sm: 6 }}>
-                <img
-                  src={previewImage}
-                  onError={(e) => {
-                    e.target.onerror = null;
-                    e.target.src = profile;
-                  }}
-                  style={{
-                    width: "150px",
-                    height: "150px",
-                    borderRadius: "5px",
-                    objectFit: "cover",
-                    marginBottom: "10px",
-                  }}
-                />
+                {show("Choose file") && (
+                  <>
+                    <img
+                      src={previewImage}
+                      onError={(e) => {
+                        e.target.onerror = null;
+                        e.target.src = profile;
+                      }}
+                      style={{
+                        width: "150px",
+                        height: "150px",
+                        borderRadius: "5px",
+                        objectFit: "cover",
+                        marginBottom: "10px",
+                      }}
+                    />
 
-                <Button variant="outlined" component="label">
-                  Choose File
-                  <input
-                    type="file"
-                    hidden
-                    accept="image/*"
-                    onChange={handleFileChange}
-                  />
-                </Button>
+                    <Button variant="outlined" component="label">
+                      {lbl("Choose file", "Choose File")}
+                      <input
+                        type="file"
+                        hidden
+                        accept="image/*"
+                        onChange={handleFileChange}
+                      />
+                    </Button>
 
-                <Typography sx={{ mt: 1, mb: 1 }}>
-                  {fileName || "No file chosen"}
-                </Typography>
-                {Number(appConfigStatus) === 1 && (
-                  <Button
-                    variant="contained"
-                    color="error"
-                    size="small"
-                    sx={{ float: "right", mb: 3 }}
-                    onClick={() => showLogoutConfirmation()}
-                  >
-                    Logout from App
-                  </Button>
+                    <Typography sx={{ mt: 1, mb: 1 }}>
+                      {fileName || "No file chosen"}
+                    </Typography>
+                  </>
                 )}
+
+                {Number(appConfigStatus) === 1 &&
+                  show("Logout from the App") && (
+                    <Button
+                      variant="contained"
+                      color="error"
+                      size="small"
+                      sx={{ float: "right", mb: 3 }}
+                      onClick={() => showLogoutConfirmation()}
+                    >
+                      {lbl("Logout from the App", "Logout from App")}
+                    </Button>
+                  )}
 
                 {/* If user exists */}
                 {id > 0 && (
                   <>
-                    <Box sx={{ mb: 2 }}>
-                      <LocalizationProvider dateAdapter={AdapterDayjs}>
-                        <DatePicker
-                          label="Date Of Relieving"
-                          format="DD MMM YYYY"
-                          maxDate={dayjs()}
-                          value={relievingDate ? dayjs(relievingDate) : null}
-                          defaultCalendarMonth={dayjs()}
-                          placeholder="Select Date of Relieving"
-                          onChange={(newValue) => {
-                            setRelievingDate(
-                              newValue ? newValue.format("YYYY-MM-DD") : "",
-                            );
-                          }}
-                          slotProps={{
-                            textField: {
-                              fullWidth: true,
-                              size: "small",
-                              error: Boolean(errors.relievingDate),
-                              helperText: errors.relievingDate,
-                            },
-                          }}
-                        />
-                      </LocalizationProvider>
-                    </Box>
+                    {show("Date Of Relieving") && (
+                      <Box sx={{ mb: 2 }}>
+                        <LocalizationProvider dateAdapter={AdapterDayjs}>
+                          <DatePicker
+                            label={lbl(
+                              "Date Of Relieving",
+                              "Date Of Relieving",
+                            )}
+                            format="DD MMM YYYY"
+                            maxDate={dayjs()}
+                            value={relievingDate ? dayjs(relievingDate) : null}
+                            defaultCalendarMonth={dayjs()}
+                            placeholder={`Select ${lbl("Date Of Relieving", "Date of Relieving")}`}
+                            onChange={(newValue) => {
+                              setRelievingDate(
+                                newValue ? newValue.format("YYYY-MM-DD") : "",
+                              );
+                            }}
+                            slotProps={{
+                              textField: {
+                                fullWidth: true,
+                                size: "small",
+                                required: req("Date Of Relieving"),
+                                error: Boolean(errors.relievingDate),
+                                helperText: errors.relievingDate,
+                              },
+                            }}
+                          />
+                        </LocalizationProvider>
+                      </Box>
+                    )}
 
                     {/* Deactivation Type */}
-                    <Box sx={{ mb: 2 }}>
-                      <Typography>
-                        Deactivation Type{" "}
-                        <span style={{ color: "#d32f2f" }}>*</span>
-                      </Typography>
-
-                      <CommonAppSelect
-                        value={deactivateType}
-                        onChange={(e) => setDeactivateType(e.target.value)}
-                        options={[
-                          { id: "0", label: "Select" },
-                          { id: "1", label: "Resigned" },
-                          { id: "2", label: "Terminated" },
-                          { id: "3", label: "Absconded" },
-                        ]}
-                        valueKey="id"
-                        labelKey="label"
-                        error={Boolean(errors.deactivateType)}
-                      />
-                      {errors.deactivateType && (
-                        <Typography
-                          sx={{ color: "#d32f2f", fontSize: "10px", ml: 1 }}
-                        >
-                          {errors.deactivateType}
+                    {show("Deactivation Type") && (
+                      <Box sx={{ mb: 2 }}>
+                        <Typography>
+                          {lbl("Deactivation Type", "Deactivation Type")}{" "}
+                          {req("Deactivation Type") && (
+                            <span style={{ color: "#d32f2f" }}>*</span>
+                          )}
                         </Typography>
-                      )}
-                    </Box>
+
+                        <CommonAppSelect
+                          value={deactivateType}
+                          onChange={(e) => setDeactivateType(e.target.value)}
+                          options={[
+                            { id: "0", label: "Select" },
+                            { id: "1", label: "Resigned" },
+                            { id: "2", label: "Terminated" },
+                            { id: "3", label: "Absconded" },
+                          ]}
+                          valueKey="id"
+                          labelKey="label"
+                          error={Boolean(errors.deactivateType)}
+                        />
+                        {errors.deactivateType && (
+                          <Typography
+                            sx={{ color: "#d32f2f", fontSize: "10px", ml: 1 }}
+                          >
+                            {errors.deactivateType}
+                          </Typography>
+                        )}
+                      </Box>
+                    )}
 
                     {/* Remarks */}
-                    <Box sx={{ mb: 2 }}>
-                      <Typography>
-                        Remarks <span style={{ color: "#d32f2f" }}>*</span>
-                      </Typography>
-                      <TextField
-                        multiline
-                        minRows={2}
-                        fullWidth
-                        size="small"
-                        value={deactivateRemarks}
-                        onChange={(e) => setDeactivateRemarks(e.target.value)}
-                        error={Boolean(errors.deactivateRemarks)}
-                        helperText={errors.deactivateRemarks}
-                        placeholder="Enter Remarks on Deactivation"
-                      />
-                    </Box>
+                    {show("Remarks") && (
+                      <Box sx={{ mb: 2 }}>
+                        <Typography>
+                          {lbl("Remarks", "Remarks")}{" "}
+                          {req("Remarks") && (
+                            <span style={{ color: "#d32f2f" }}>*</span>
+                          )}
+                        </Typography>
+                        <TextField
+                          multiline
+                          minRows={2}
+                          fullWidth
+                          size="small"
+                          value={deactivateRemarks}
+                          onChange={(e) => setDeactivateRemarks(e.target.value)}
+                          error={Boolean(errors.deactivateRemarks)}
+                          helperText={errors.deactivateRemarks}
+                          placeholder={`Enter ${lbl("Remarks", "Remarks")} on Deactivation`}
+                        />
+                      </Box>
+                    )}
 
                     {/* Deactivate button */}
                     {originalData &&
@@ -2522,35 +3122,39 @@ function AddUser() {
 
           <Box className="bodyDiv" style={{ marginTop: "10px" }}>
             <Typography className="headerName">Access Control</Typography>
-            {/* <Divider sx={{ mb: 2 }} /> */}
 
             <Grid container spacing={2}>
-              <Grid size={{ xs: 12, sm: 6 }}>
-                <CommonAppSelect
-                  label="Plan Submission Cutoff"
-                  value={planSubCutoff}
-                  onChange={(e) => {
-                    setPlanSubCutoff(e.target.value);
-                    if (e.target.value !== "3" || e.target.value !== "4") {
-                      setPsDay("");
-                    }
-                  }}
-                  options={[
-                    { id: "0", name: "No Rules" },
-                    { id: "1", name: "End of Previous Month" },
-                    { id: "2", name: "End of Current Month" },
-                    { id: "3", name: "Specific Date Previous Month" },
-                    { id: "4", name: "Specific Date Current Month" },
-                  ]}
-                  valueKey="id"
-                  labelKey="name"
-                  required={true}
-                />
-              </Grid>
-              {showPlanDay && (
+              {show("Plan Submission Cutoff") && (
+                <Grid size={{ xs: 12, sm: 6 }}>
+                  <CommonAppSelect
+                    label={lbl(
+                      "Plan Submission Cutoff",
+                      "Plan Submission Cutoff",
+                    )}
+                    value={planSubCutoff}
+                    onChange={(e) => {
+                      setPlanSubCutoff(e.target.value);
+                      if (e.target.value !== "3" || e.target.value !== "4") {
+                        setPsDay("");
+                      }
+                    }}
+                    options={[
+                      { id: "0", name: "No Rules" },
+                      { id: "1", name: "End of Previous Month" },
+                      { id: "2", name: "End of Current Month" },
+                      { id: "3", name: "Specific Date Previous Month" },
+                      { id: "4", name: "Specific Date Current Month" },
+                    ]}
+                    valueKey="id"
+                    labelKey="name"
+                    required={req("Plan Submission Cutoff")}
+                  />
+                </Grid>
+              )}
+              {showPlanDay && show("Date of month") && (
                 <Grid size={{ xs: 12, sm: 6 }}>
                   <TextField
-                    label="Date of month"
+                    label={lbl("Date of month", "Date of month")}
                     value={psDay}
                     onChange={(e) => {
                       let value = e.target.value.replace(/\D/g, "").slice(0, 2);
@@ -2576,80 +3180,175 @@ function AddUser() {
                     }}
                     fullWidth
                     size="small"
+                    required={req("Date of month")}
                   />
                 </Grid>
               )}
-              <Grid size={{ xs: 12, sm: 6 }}>
-                <CommonAppSelect
-                  label="Plan Approval"
-                  value={planApproval}
-                  onChange={(e) => setPlanApproval(e.target.value)}
-                  options={[
-                    { id: "0", name: "Optional" },
-                    { id: "1", name: "Mandatory" },
-                  ]}
-                  valueKey="id"
-                  labelKey="name"
-                />
-              </Grid>
-              <Grid size={{ xs: 12, sm: 6 }}>
-                <CommonAppSelect
-                  label="Report Submission Cutoff"
-                  value={repSubCutoff}
-                  onChange={(e) => {
-                    const val = e.target.value;
-                    setRepSubCutoff(val);
-
-                    if (val === "3" && weekend.length === 0) {
-                      setWeekend([1]);
-                    } else {
-                      setWeekend("");
-                    }
-
-                    if (val === "5") {
-                      // Restore the original lag day if this field started as "5",
-                      // otherwise this is a genuinely new selection → default to 1
-                      const restoreValue =
-                        originalData &&
-                        String(originalData.repSubCutoff) === "5" &&
-                        originalData.rsDay
-                          ? originalData.rsDay
-                          : 1;
-                      setRsDay(restoreValue);
-                    } else {
-                      setRsDay("");
-                    }
-                  }}
-                  options={[
-                    { id: "0", name: "No Rules" },
-                    { id: "1", name: "Real Time" },
-                    { id: "2", name: "End of Day" },
-                    { id: "3", name: "End of the Week" },
-                    { id: "4", name: "End of the Month" },
-                    { id: "5", name: "Standard Lag Days" },
-                  ]}
-                  valueKey="id"
-                  labelKey="name"
-                  required={true}
-                />
-              </Grid>
-              {showWeekend && (
+              {show("Plan Approval") && (
                 <Grid size={{ xs: 12, sm: 6 }}>
                   <CommonAppSelect
-                    label="Weekend Day"
+                    label={lbl("Plan Approval", "Plan Approval")}
+                    value={planApproval}
+                    onChange={(e) => setPlanApproval(e.target.value)}
+                    options={[
+                      { id: "0", name: "Optional" },
+                      { id: "1", name: "Mandatory" },
+                    ]}
+                    valueKey="id"
+                    labelKey="name"
+                    required={req("Plan Approval")}
+                  />
+                </Grid>
+              )}
+
+              {/* Plan Rescheduling — PHP: rule_plan_reshed (user type >= 6) */}
+              {showRules && show("Plan Rescheduling") && (
+                <Grid size={{ xs: 12, sm: 6 }}>
+                  <CommonAppSelect
+                    label={lbl("Plan Rescheduling", "Plan Rescheduling")}
+                    value={planResched}
+                    onChange={(e) => setPlanResched(e.target.value)}
+                    options={[
+                      { id: "0", name: "Not Allowed" },
+                      { id: "1", name: "Allowed" },
+                    ]}
+                    valueKey="id"
+                    labelKey="name"
+                    required={req("Plan Rescheduling")}
+                  />
+                </Grid>
+              )}
+
+              {/* Call Objective Type — PHP: rule_call_obj_type (user type >= 6) */}
+              {showRules && show("Call Objective Type") && (
+                <Grid size={{ xs: 12, sm: 6 }}>
+                  <CommonAppSelect
+                    label={lbl(
+                      "Call Objective Type",
+                      "Plan Call Objective Type",
+                    )}
+                    value={callObjType}
+                    onChange={(e) => setCallObjType(e.target.value)}
+                    options={ENABLE_OPTIONS}
+                    valueKey="id"
+                    labelKey="name"
+                    required={req("Call Objective Type")}
+                  />
+                </Grid>
+              )}
+
+              {/* Call Objective — PHP: rule_call_obj (user type >= 6) */}
+              {showRules && show("Call Objective") && (
+                <Grid size={{ xs: 12, sm: 6 }}>
+                  <CommonAppSelect
+                    label={lbl("Call Objective", "Plan Call Objective")}
+                    value={callObj}
+                    onChange={(e) => setCallObj(e.target.value)}
+                    options={ENABLE_OPTIONS}
+                    valueKey="id"
+                    labelKey="name"
+                    required={req("Call Objective")}
+                  />
+                </Grid>
+              )}
+
+              {/* Plan Campaign — PHP: rule_plan_camp (user type >= 6) */}
+              {showRules && show("Plan Campaign") && (
+                <Grid size={{ xs: 12, sm: 6 }}>
+                  <CommonAppSelect
+                    label={lbl("Plan Campaign", "Plan Campaign")}
+                    value={planCamp}
+                    onChange={(e) => setPlanCamp(e.target.value)}
+                    options={ENABLE_OPTIONS}
+                    valueKey="id"
+                    labelKey="name"
+                    required={req("Plan Campaign")}
+                  />
+                </Grid>
+              )}
+
+              {/* Plan VA's — PHP: rule_plan_va (user type >= 6) */}
+              {showRules && show("Plan VA's") && (
+                <Grid size={{ xs: 12, sm: 6 }}>
+                  <CommonAppSelect
+                    label={lbl("Plan VA's", "Plan VA's")}
+                    value={planVa}
+                    onChange={(e) => setPlanVa(e.target.value)}
+                    options={ENABLE_OPTIONS}
+                    valueKey="id"
+                    labelKey="name"
+                    required={req("Plan VA's")}
+                  />
+                </Grid>
+              )}
+
+              {show("Report Submission Cutoff") && (
+                <Grid size={{ xs: 12, sm: 6 }}>
+                  <CommonAppSelect
+                    label={lbl(
+                      "Report Submission Cutoff",
+                      "Report Submission Cutoff",
+                    )}
+                    value={repSubCutoff}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setRepSubCutoff(val);
+
+                      if (val === "3" && weekend.length === 0) {
+                        setWeekend([1]);
+                      } else {
+                        setWeekend("");
+                      }
+
+                      if (val === "5") {
+                        // Restore the original lag day if this field started as "5",
+                        // otherwise this is a genuinely new selection → default to 1
+                        const restoreValue =
+                          originalData &&
+                          String(originalData.repSubCutoff) === "5" &&
+                          originalData.rsDay
+                            ? originalData.rsDay
+                            : 1;
+                        setRsDay(restoreValue);
+                      } else {
+                        setRsDay("");
+                      }
+                    }}
+                    options={[
+                      { id: "0", name: "No Rules" },
+                      { id: "1", name: "Real Time" },
+                      { id: "2", name: "End of Day" },
+                      { id: "3", name: "End of the Week" },
+                      { id: "4", name: "End of the Month" },
+                      { id: "5", name: "Standard Lag Days" },
+                    ]}
+                    valueKey="id"
+                    labelKey="name"
+                    required={req("Report Submission Cutoff")}
+                  />
+                </Grid>
+              )}
+              {showWeekend && show("Weekend Day for Report Submission") && (
+                <Grid size={{ xs: 12, sm: 6 }}>
+                  <CommonAppSelect
+                    label={lbl(
+                      "Weekend Day for Report Submission",
+                      "Weekend Day",
+                    )}
                     value={weekend}
                     onChange={(e) => setWeekend(e.target.value)}
                     options={weekDays} // from API
                     valueKey="id"
                     labelKey="visit_day"
+                    required={req("Weekend Day for Report Submission")}
                   />
                 </Grid>
               )}
 
-              {showRsDay && (
+              {showRsDay && show("Standard Lag Day") && (
                 <Grid size={{ xs: 12, sm: 6 }}>
                   <TextField
-                    label="Standard Lag Day"
+                    label={lbl("Standard Lag Day", "Standard Lag Day")}
                     value={rsDay}
                     onChange={(e) => {
                       let val = e.target.value.replace(/\D/g, ""); // digits only
@@ -2671,92 +3370,454 @@ function AddUser() {
                     }}
                     fullWidth
                     size="small"
+                    required={req("Standard Lag Day")}
                   />
                 </Grid>
               )}
 
-              <Grid size={{ xs: 12, sm: 6 }}>
-                <CommonAppSelect
-                  label="Reporting Type"
-                  value={reportType}
-                  onChange={(e) => setReportType(e.target.value)}
-                  options={[
-                    { id: "0", name: "Open" },
-                    { id: "1", name: "Daily Without Gaps" },
-                  ]}
-                  valueKey="id"
-                  labelKey="name"
-                />
-              </Grid>
+              {/* Event Reporting Inv Amt Entry — PHP: rule_inv_amt (user type >= 6) */}
+              {showRules && show("Event Reporting Inv Amt Entry") && (
+                <Grid size={{ xs: 12, sm: 6 }}>
+                  <CommonAppSelect
+                    label={lbl(
+                      "Event Reporting Inv Amt Entry",
+                      "Event Reporting Inv Amt Entry",
+                    )}
+                    value={eventInvAmt}
+                    onChange={(e) => setEventInvAmt(e.target.value)}
+                    options={[
+                      { id: "0", name: "Not Compulsory" },
+                      { id: "1", name: "Compulsory" },
+                    ]}
+                    valueKey="id"
+                    labelKey="name"
+                    required={req("Event Reporting Inv Amt Entry")}
+                  />
+                </Grid>
+              )}
 
-              <Grid size={{ xs: 12, sm: 6 }}>
-                <CommonAppSelect
-                  label="Data Mode"
-                  value={dataMode}
-                  onChange={(e) => setDataMode(e.target.value)}
-                  options={[
-                    { id: "0", name: "Online" },
-                    { id: "1", name: "Offline: Manual Sync Mode" },
-                    { id: "2", name: "Offline - Auto Sync when Online" },
-                    { id: "3", name: "Offline - Alternate Mode" },
-                  ]}
-                  valueKey="id"
-                  labelKey="name"
-                />
-              </Grid>
-              <Grid size={{ xs: 12, sm: 6 }}>
-                <CommonAppSelect
-                  label="Location Tracking"
-                  value={locationTracking}
-                  onChange={(e) => setLocationTracking(e.target.value)}
-                  options={[
-                    { id: "0", name: "Not Applicable" },
-                    { id: "1", name: "Compulsory" },
-                    { id: "2", name: "Optional" },
-                  ]}
-                  valueKey="id"
-                  labelKey="name"
-                />
-              </Grid>
-              <Grid size={{ xs: 12, sm: 6 }}>
-                <CommonAppSelect
-                  label="Reporting Selfie"
-                  value={selfie}
-                  onChange={(e) => setSelfie(e.target.value)}
-                  options={[
-                    { id: "0", name: "Not Applicable" },
-                    { id: "1", name: "Compulsory" },
-                    { id: "2", name: "Optional" },
-                  ]}
-                  valueKey="id"
-                  labelKey="name"
-                />
-              </Grid>
+              {/* Event Reporting ROI Entry — PHP: rule_roi_amt (user type >= 6) */}
+              {showRules && show("Event Reporting ROI Entry") && (
+                <Grid size={{ xs: 12, sm: 6 }}>
+                  <CommonAppSelect
+                    label={lbl(
+                      "Event Reporting ROI Entry",
+                      "Event Reporting ROI Entry",
+                    )}
+                    value={eventRoiAmt}
+                    onChange={(e) => setEventRoiAmt(e.target.value)}
+                    options={[
+                      { id: "0", name: "Not Compulsory" },
+                      { id: "1", name: "Compulsory" },
+                    ]}
+                    valueKey="id"
+                    labelKey="name"
+                    required={req("Event Reporting ROI Entry")}
+                  />
+                </Grid>
+              )}
 
-              <Grid size={{ xs: 12, sm: 6 }}>
-                <CommonAppSelect
-                  label="Attendance"
-                  value={attendance}
-                  onChange={(e) => setAttendance(e.target.value)}
-                  options={[
-                    { id: "0", name: "Not Compulsory" },
-                    { id: "1", name: "Compulsory" },
-                  ]}
-                  valueKey="id"
-                  labelKey="name"
-                />
-              </Grid>
-              <Grid size={{ xs: 12, sm: 6 }}>
-                <CommonAppSelect
-                  label="Weekly Off"
-                  value={weeklyOff}
-                  onChange={(e) => setWeeklyOff(e.target.value)}
-                  options={weekDays}
-                  multiple
-                  valueKey="id"
-                  labelKey="visit_day"
-                />
-              </Grid>
+              {/* Coaching Submission Cutoff — PHP: rule_coaching (user type >= 6, not 9 / 11) */}
+              {showRules &&
+                showCoaching &&
+                show("Coaching Submission Cutoff") && (
+                  <Grid size={{ xs: 12, sm: 6 }}>
+                    <CommonAppSelect
+                      label={lbl(
+                        "Coaching Submission Cutoff",
+                        "Coaching Submission Cutoff",
+                      )}
+                      value={coachSubCutoff}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setCoachSubCutoff(val);
+
+                        if (val === COACH_WEEKEND_VALUE) {
+                          // default to the first weekday, as the PHP select does
+                          if (!coachWeekend && weekDays.length > 0) {
+                            setCoachWeekend(String(weekDays[0].id));
+                          }
+                        } else {
+                          setCoachWeekend("");
+                        }
+
+                        if (val === COACH_LAG_VALUE) {
+                          // Restore the original lag day if this field started with the
+                          // lag option, otherwise this is a new selection → default to 1
+                          const restoreValue =
+                            originalData &&
+                            String(originalData.coachSubCutoff) ===
+                              COACH_LAG_VALUE &&
+                            originalData.coachRsDay
+                              ? originalData.coachRsDay
+                              : 1;
+                          setCoachRsDay(restoreValue);
+                        } else {
+                          setCoachRsDay("");
+                        }
+                      }}
+                      options={COACH_CUTOFF_OPTIONS}
+                      valueKey="id"
+                      labelKey="name"
+                      required={req("Coaching Submission Cutoff")}
+                    />
+                  </Grid>
+                )}
+
+              {/* Weekend Day for Coaching Submission — PHP: rule_coaching_weekend */}
+              {showRules &&
+                showCoaching &&
+                showCoachWeekend &&
+                show("Weekend Day for Coaching Submission") && (
+                  <Grid size={{ xs: 12, sm: 6 }}>
+                    <CommonAppSelect
+                      label={lbl(
+                        "Weekend Day for Coaching Submission",
+                        "Weekend Day for Coaching",
+                      )}
+                      value={coachWeekend}
+                      onChange={(e) => setCoachWeekend(e.target.value)}
+                      options={weekDays}
+                      valueKey="id"
+                      labelKey="visit_day"
+                      required={req("Weekend Day for Coaching Submission")}
+                    />
+                  </Grid>
+                )}
+
+              {/* Coaching Standard Lag Day — PHP: rule_coaching_lag */}
+              {showRules &&
+                showCoaching &&
+                showCoachRsDay &&
+                show("Coaching Standard Lag Day") && (
+                  <Grid size={{ xs: 12, sm: 6 }}>
+                    <TextField
+                      label={lbl(
+                        "Coaching Standard Lag Day",
+                        "Standard Coaching Lag Day",
+                      )}
+                      value={coachRsDay}
+                      onChange={(e) => {
+                        let val = e.target.value.replace(/\D/g, ""); // digits only
+                        if (val === "") {
+                          setCoachRsDay("");
+                          return;
+                        }
+                        // PHP: values over 31 (or 00) reset to 1
+                        if (val.startsWith("00") || Number(val) > 31) {
+                          setCoachRsDay(1);
+                          return;
+                        }
+                        setCoachRsDay(Number(val));
+                      }}
+                      onBlur={() => {
+                        if (
+                          coachRsDay === null ||
+                          coachRsDay === "" ||
+                          coachRsDay === undefined ||
+                          Number(coachRsDay) === 0
+                        ) {
+                          setCoachRsDay(1);
+                        }
+                      }}
+                      fullWidth
+                      size="small"
+                      required={req("Coaching Standard Lag Day")}
+                    />
+                  </Grid>
+                )}
+
+              {/* Expense Submission Cutoff — PHP: exp_rule_id */}
+              {show("Expense Submission Cutoff") && (
+                <Grid size={{ xs: 12, sm: 6 }}>
+                  <CommonAppSelect
+                    label={lbl(
+                      "Expense Submission Cutoff",
+                      "Expense Submission Cutoff",
+                    )}
+                    value={expSubCutoff}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setExpSubCutoff(val);
+                      if (val === "3" && !expWeekend) setExpWeekend("1");
+                      if (val === "5" && !expLagDay) setExpLagDay("1");
+                      if (val === "6" && !expDate) setExpDate("5");
+                    }}
+                    options={EXPENSE_CUTOFF_OPTIONS}
+                    valueKey="id"
+                    labelKey="name"
+                    disabled={!canEditExpense}
+                    required={req("Expense Submission Cutoff")}
+                  />
+                </Grid>
+              )}
+
+              {/* Weekend Day for Expense Submission — PHP: exp_rule_day */}
+              {showExpWeekend && show("Weekend Day for Expense Submission") && (
+                <Grid size={{ xs: 12, sm: 6 }}>
+                  <CommonAppSelect
+                    label={lbl(
+                      "Weekend Day for Expense Submission",
+                      "Expense Day for Report Submission",
+                    )}
+                    value={expWeekend}
+                    onChange={(e) => setExpWeekend(e.target.value)}
+                    options={weekDays}
+                    valueKey="id"
+                    labelKey="visit_day"
+                    disabled={!canEditExpense}
+                    required={req("Weekend Day for Expense Submission")}
+                  />
+                </Grid>
+              )}
+
+              {/* Expense Standard Lag Day — PHP: exp_rule_lag */}
+              {showExpLag && show("Expense Standard Lag Day") && (
+                <Grid size={{ xs: 12, sm: 6 }}>
+                  <TextField
+                    label={lbl("Expense Standard Lag Day", "Standard Lag Day")}
+                    value={expLagDay}
+                    onChange={(e) => {
+                      const val = e.target.value.replace(/\D/g, ""); // digits only
+                      if (val === "") {
+                        setExpLagDay("");
+                        return;
+                      }
+                      // over 31 (or 00) resets to 1, as on the PHP page
+                      if (val.startsWith("00") || Number(val) > 31) {
+                        setExpLagDay("1");
+                        return;
+                      }
+                      setExpLagDay(String(Number(val)));
+                    }}
+                    onBlur={() => {
+                      if (!expLagDay || Number(expLagDay) === 0)
+                        setExpLagDay("1");
+                    }}
+                    fullWidth
+                    size="small"
+                    disabled={!canEditExpense}
+                    required={req("Expense Standard Lag Day")}
+                  />
+                </Grid>
+              )}
+
+              {/* Expense Date of Month — PHP: exp_rule_dt */}
+              {showExpDate && show("Expense Date of Month") && (
+                <Grid size={{ xs: 12, sm: 6 }}>
+                  <TextField
+                    label={lbl(
+                      "Expense Date of Month",
+                      "Date for Prev.Month Expense Cutoff",
+                    )}
+                    value={expDate}
+                    onChange={(e) => {
+                      const val = e.target.value.replace(/\D/g, "").slice(0, 2);
+                      if (val === "") {
+                        setExpDate("");
+                        return;
+                      }
+                      if (val.startsWith("00") || Number(val) > 31) {
+                        setExpDate("5");
+                        return;
+                      }
+                      setExpDate(String(Number(val)));
+                    }}
+                    onBlur={() => {
+                      if (!expDate || Number(expDate) === 0) setExpDate("5");
+                    }}
+                    fullWidth
+                    size="small"
+                    disabled={!canEditExpense}
+                    required={req("Expense Date of Month")}
+                  />
+                </Grid>
+              )}
+
+              {show("Reporting Type") && (
+                <Grid size={{ xs: 12, sm: 6 }}>
+                  <CommonAppSelect
+                    label={lbl("Reporting Type", "Reporting Type")}
+                    value={reportType}
+                    onChange={(e) => setReportType(e.target.value)}
+                    options={[
+                      { id: "0", name: "Open" },
+                      { id: "1", name: "Daily Without Gaps" },
+                    ]}
+                    valueKey="id"
+                    labelKey="name"
+                    required={req("Reporting Type")}
+                  />
+                </Grid>
+              )}
+
+              {show("Data Mode") && (
+                <Grid size={{ xs: 12, sm: 6 }}>
+                  <CommonAppSelect
+                    label={lbl("Data Mode", "Data Mode")}
+                    value={dataMode}
+                    onChange={(e) => setDataMode(e.target.value)}
+                    options={[
+                      { id: "0", name: "Online" },
+                      { id: "1", name: "Offline: Manual Sync Mode" },
+                      { id: "2", name: "Offline - Auto Sync when Online" },
+                      { id: "3", name: "Offline - Alternate Mode" },
+                    ]}
+                    valueKey="id"
+                    labelKey="name"
+                    required={req("Data Mode")}
+                  />
+                </Grid>
+              )}
+              {show("Location Tracking") && (
+                <Grid size={{ xs: 12, sm: 6 }}>
+                  <CommonAppSelect
+                    label={lbl("Location Tracking", "Location Tracking")}
+                    value={locationTracking}
+                    onChange={(e) => setLocationTracking(e.target.value)}
+                    options={[
+                      { id: "0", name: "Not Applicable" },
+                      { id: "1", name: "Compulsory" },
+                      { id: "2", name: "Optional" },
+                    ]}
+                    valueKey="id"
+                    labelKey="name"
+                    required={req("Location Tracking")}
+                  />
+                </Grid>
+              )}
+              {show("Reporting Selfie") && (
+                <Grid size={{ xs: 12, sm: 6 }}>
+                  <CommonAppSelect
+                    label={lbl("Reporting Selfie", "Reporting Selfie")}
+                    value={selfie}
+                    onChange={(e) => setSelfie(e.target.value)}
+                    options={[
+                      { id: "0", name: "Not Applicable" },
+                      { id: "1", name: "Compulsory" },
+                      { id: "2", name: "Optional" },
+                    ]}
+                    valueKey="id"
+                    labelKey="name"
+                    required={req("Reporting Selfie")}
+                  />
+                </Grid>
+              )}
+              {show("Photo Media") && (
+                <Grid size={{ xs: 12, sm: 6 }}>
+                  <CommonAppSelect
+                    label={lbl("Photo Media", "Photo Media")}
+                    value={photoMedia}
+                    onChange={(e) => setPhotoMedia(e.target.value)}
+                    options={PHOTO_MEDIA_OPTIONS}
+                    valueKey="id"
+                    labelKey="name"
+                    required={req("Photo Media")}
+                  />
+                </Grid>
+              )}
+
+              {show("Account Creation") && (
+                <Grid size={{ xs: 12, sm: 6 }}>
+                  <CommonAppSelect
+                    label={lbl("Account Creation", "Account Creation")}
+                    value={accountCreation}
+                    onChange={(e) => setAccountCreation(e.target.value)}
+                    options={ACCOUNT_CREATION_OPTIONS}
+                    valueKey="id"
+                    labelKey="name"
+                    required={req("Account Creation")}
+                  />
+                </Grid>
+              )}
+
+              {show("Event Rule") && (
+                <Grid size={{ xs: 12, sm: 6 }}>
+                  <CommonAppSelect
+                    label={lbl("Event Rule", "Event Rule")}
+                    value={eventRule}
+                    onChange={(e) => setEventRule(e.target.value)}
+                    options={EVENT_RULE_OPTIONS}
+                    valueKey="id"
+                    labelKey="name"
+                    required={req("Event Rule")}
+                  />
+                </Grid>
+              )}
+
+              {show("Expense Total Calls") && (
+                <Grid size={{ xs: 12, sm: 6 }}>
+                  <TextField
+                    label={lbl("Expense Total Calls", "Expense Total Calls")}
+                    value={expCallCnt}
+                    onChange={(e) => {
+                      const val = e.target.value.replace(/\D/g, ""); // digits only
+                      if (val === "") {
+                        setExpCallCnt("");
+                        return;
+                      }
+                      if (val.startsWith("0")) return; // no 0 / leading zeros
+                      setExpCallCnt(val);
+                    }}
+                    fullWidth
+                    size="small"
+                    disabled={!canEditExpense}
+                    error={Boolean(errors.expCallCnt)}
+                    helperText={errors.expCallCnt}
+                    inputProps={{
+                      inputMode: "numeric",
+                      pattern: "[0-9]*",
+                      maxLength: 6,
+                    }}
+                    required={req("Expense Total Calls")}
+                  />
+                </Grid>
+              )}
+
+              {show("Team Rule") && (
+                <Grid size={{ xs: 12, sm: 6 }}>
+                  <CommonAppSelect
+                    label={lbl("Team Rule", "Team Rule")}
+                    value={teamRule}
+                    onChange={(e) => setTeamRule(e.target.value)}
+                    options={TEAM_RULE_OPTIONS}
+                    valueKey="id"
+                    labelKey="name"
+                    required={req("Team Rule")}
+                  />
+                </Grid>
+              )}
+
+              {show("Attendence") && (
+                <Grid size={{ xs: 12, sm: 6 }}>
+                  <CommonAppSelect
+                    label={lbl("Attendence", "Attendance")}
+                    value={attendance}
+                    onChange={(e) => setAttendance(e.target.value)}
+                    options={[
+                      { id: "0", name: "Not Compulsory" },
+                      { id: "1", name: "Compulsory" },
+                    ]}
+                    valueKey="id"
+                    labelKey="name"
+                    required={req("Attendence")}
+                  />
+                </Grid>
+              )}
+              {show("Weekly Off") && (
+                <Grid size={{ xs: 12, sm: 6 }}>
+                  <CommonAppSelect
+                    label={lbl("Weekly Off", "Weekly Off")}
+                    value={weeklyOff}
+                    onChange={(e) => setWeeklyOff(e.target.value)}
+                    options={weekDays}
+                    multiple
+                    valueKey="id"
+                    labelKey="visit_day"
+                    required={req("Weekly Off")}
+                  />
+                </Grid>
+              )}
             </Grid>
           </Box>
         </Grid>

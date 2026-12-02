@@ -104,6 +104,11 @@ import Campaign from "./Masters/campaign/Campaign.jsx";
 import PosMaterial from "./Masters/AccountProfile/POSMaterial.js";
 import CompitatorBrands from "./Masters/AccountProfile/CompetitorBrand.js";
 import CustomerType from "./Masters/AdminPanel/customerType.js";
+import UploadDetailing from "./view/detailing/UploadDetailing";
+import AddNewDetailing from "./view/detailing/AddNewDetailing";
+import DocCategory from "./view/detailing/DocCategory";
+import DocSubCat from "./view/detailing/DocSubCat";
+import EDetailing from "./view/detailing/EDetailing.jsx";
 
 function App() {
   const relatedRoutes = {
@@ -145,13 +150,22 @@ function App() {
       "/orderApproval/orders",
       "/mobile/Orders",
       "/dashboard/primarysalesview",
+      "/detailing/add_det_mrt",
+      "/detailing/add_new_detailing_mrt",
+      "/detailing/add_det",
+      "/detailing/add_new_detailing",
+      "/detailing/doc_category",
+      "/detailing/doc_sub_category",
+      "/detailing/edetailing",
     ];
     const currentPath = location.pathname;
 
     const isAllowed = !token
       ? false
       : currentPath.startsWith("/Auth/forgot_paswd/") ||
-        allowList.includes(currentPath) ||
+        allowList.some((allowedPath) =>
+          currentPath === allowedPath || currentPath.startsWith(allowedPath + "/")
+        ) ||
         menuUrls.some((url) => {
           if (!url || url === "#") return false;
 
@@ -465,6 +479,11 @@ function App() {
             <Route path="/masters/speciality/:editCusId?"  element={<CustomerType />}      />
             <Route path='/detailing/add_det_mrt' element={<UploadNewMrt />}   />
             <Route path="/detailing/add_new_detailing_mrt/:editId?" element={<AddNewDetailingMRT />}   />
+            <Route path="/detailing/add_det/:typeId?" element={<UploadDetailing />} />
+            <Route path="/detailing/add_new_detailing/:id?/:popup?" element={<AddNewDetailingMRT />} />
+            <Route path="/detailing/doc_category/:id?" element={<DocCategory />} />
+            <Route path="/detailing/doc_sub_category/:id?" element={<DocSubCat />} />
+            <Route path="/detailing/edetailing/:bu?/:userType?" element={<EDetailing />} />
             <Route path="*" element={<Navigate to="/dashboard" replace />} />
           </Route>
 
