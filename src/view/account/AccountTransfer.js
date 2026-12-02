@@ -114,12 +114,10 @@ function AccountTransfer() {
     }, [])
 
     useEffect(() => {
-        if (!selRegion) {
-            resetFields()
-            return
-        }
         resetFields()
-        fetchFromListTransfer(selRegion?.id)
+        // call the API only when a real region is selected (id 0 = "Select")
+        if (!selRegion || !selRegion.id) return
+        fetchFromListTransfer(selRegion.id)
     }, [selRegion])
 
     useEffect(() => {
@@ -128,8 +126,8 @@ function AccountTransfer() {
             return
         }
         resetField2()
-        fetchToListTransfer(selRegion?.id, selFromUser?.id)
-        fetchBeatData(selFromUser?.id)
+        fetchToListTransfer(selRegion?.id, selFromUser?.user_id)
+        fetchBeatData(selFromUser?.user_id)
     }, [selFromUser])
 
     useEffect(() => {
@@ -204,6 +202,7 @@ function AccountTransfer() {
     }
 
     const fetchFromListTransfer = async (regid) => {
+        if (!regid) return
         try {
             let payload = { from_user_id: '', regId: regid }
             let response = await api.post('/getUserListTransfer', payload)
@@ -216,6 +215,7 @@ function AccountTransfer() {
     }
 
     const fetchToListTransfer = async (reg_id, from_id) => {
+        if (!reg_id || !from_id) return
         try {
             let payload = { from_user_id: from_id, regId: reg_id }
             let response = await api.post('/getUserListTransfer', payload)
@@ -248,7 +248,7 @@ function AccountTransfer() {
             setLoading(true)
             let beatids = beatIds.join(',')
             let payload = {
-                from_user_id: selFromUser.id,
+                from_user_id: selFromUser.user_id,
                 beat_id: beatids
             }
             let response = await api.post('/getCustomerListTransfer', payload)
@@ -294,8 +294,8 @@ function AccountTransfer() {
         try {
             let payload = {
                 reg_id: selRegion.id || null,
-                frm_user_id: selFromUser.id,
-                to_user_id: selToUser.id,
+                frm_user_id: selFromUser.user_id,
+                to_user_id: selToUser.user_id,
                 beat_id: selBeat.join(','),
                 cus_id: selectedRows.join(','),
                 transferType:transferType
@@ -305,7 +305,7 @@ function AccountTransfer() {
                 toast.success(response.data.message)
                 // FIX 3: fetchBeatData sets selBeat, which triggers useEffect
                 // that calls fetchCustomerListTransfer with fresh selBeat — no stale closure
-                await fetchBeatData(selFromUser?.id)
+                await fetchBeatData(selFromUser?.user_id)
             }
             else {
                 toast.error(response.data.message)
@@ -510,8 +510,9 @@ function AccountTransfer() {
                         <FormControl fullWidth>
                             <Autocomplete
                                 options={allFromTransferList}
-                                getOptionLabel={(option) => option.full_name || ""}
-                                getOptionKey={(option) => option.id}
+                                getOptionLabel={(option) => option.user_name || ""}
+                                getOptionKey={(option) => option.user_id}
+                                isOptionEqualToValue={(option, value) => option.user_id === value.user_id}
                                 onChange={(e, newValue) => setSelFromUser(newValue)}
                                 value={selFromUser}
                                 renderInput={(params) => (
@@ -558,8 +559,9 @@ function AccountTransfer() {
                         <FormControl fullWidth>
                             <Autocomplete
                                 options={allToTransferList}
-                                getOptionLabel={(option) => option.full_name || ""}
-                                getOptionKey={(option) => option.id}
+                                getOptionLabel={(option) => option.user_name || ""}
+                                getOptionKey={(option) => option.user_id}
+                                isOptionEqualToValue={(option, value) => option.user_id === value.user_id}
                                 onChange={(e, newValue) => setSelToUser(newValue)}
                                 value={selToUser}
                                 renderInput={(params) => (

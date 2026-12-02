@@ -17,7 +17,6 @@ import {
 import LocationOnIcon from "@mui/icons-material/LocationOn";
 import CloseIcon from "@mui/icons-material/Close";
 import AddCircleOutlineIcon from "@mui/icons-material/AddCircleOutline";
-import RemoveCircleOutlineIcon from "@mui/icons-material/RemoveCircleOutline";
 import CloudUploadIcon from "@mui/icons-material/CloudUpload";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import { LocalizationProvider } from "@mui/x-date-pickers/LocalizationProvider";
@@ -92,6 +91,7 @@ const INITIAL_FORM = {
   marketingTools: [], agegroup: "1", potentiality: "1", region: "0", adoption: "",
   loyaltyType: "", loyalty: "", dobNA: true, anniversaryNA: true, competitorPref: "",
   socialType: "0", commondisease: [], campaign: "0", keyOpinionLeader: "0",
+  perceptionLadder: "0",
   ...DEFAULT_BILLING,
 };
 
@@ -174,6 +174,13 @@ const REGISTRY = {
   "Clinic Photo": { scope: "clinic", key: "clinicPhoto", type: "file", accept: ".jpg,.jpeg,.png", def: "Clinic Photo" },
   "Letter Head": { scope: "clinic", key: "letterHead", type: "file", accept: ".jpg,.jpeg,.png,.pdf", def: "Letter Head" },
   "GST board": { scope: "clinic", key: "gstBoard", type: "file", accept: ".jpg,.jpeg,.png", def: "GST board" },
+
+  "Perception Ladder": {
+    key: "perceptionLadder", type: "select", opts: "perception",
+    pre: { id: "0", perception_ladder: "Select Perception Ladder" },
+    vk: "id", lk: "perception_ladder", def: "Perception Ladder",
+    zeroEmpty: true, dv: "0",
+  },
 };
 
 const errKey = (f, idx) => (f.scope === "clinic" && !(f.idx0form && idx === 0) ? `${f.key}_${idx}` : f.key);
@@ -263,6 +270,7 @@ function CreateCustomer() {
   const [currencyOptions, setCurrencyOptions] = useState([]);
   const [retailTypeOptions, setRetailTypeOptions] = useState([]);
   const [phChainDataOption, setPhChainDataOption] = useState([]);
+  const [perceptionOptions, setPerceptionOptions] = useState([]);
   const [repInchargeOptions, setRepInchargeOptions] = useState([]);
   const [repPOSOptions, setRepPOSOptions] = useState([]);
   const [hospitalOptions, setHospitalOptions] = useState([]);
@@ -284,6 +292,7 @@ function CreateCustomer() {
   const [submitting, setSubmitting] = useState(false);
   const [fieldErrors, setFieldErrors] = useState({});
   const [openSections, setOpenSections] = useState({});
+  const [expandedClinics, setExpandedClinics] = useState({});
   const [originalSnapshot, setOriginalSnapshot] = useState(null);
   const [originalClinics, setOriginalClinics] = useState(null);
   const [confirm, setConfirm] = useState({
@@ -303,6 +312,7 @@ function CreateCustomer() {
     marketing: marketingOptions, age: ageOptions, payMode: payModeOptions, currency: currencyOptions,
     frequency: frequencyOptions, potentiality: potentialityOptions, phChain: phChainDataOption,
     hospital: hospitalOptions, pharmacy: pharmacyOptions,
+    perception: perceptionOptions,
     kol: [{ id: "0", name: "Yes" }, { id: "1", name: "No" }], adv: ADV_OPTIONS,
   };
 
@@ -339,6 +349,7 @@ function CreateCustomer() {
       loyaltyType: formVal.loyaltyType || "", frequency: formVal.frequency || "",
       keyOpinionLeader: formVal.keyOpinionLeader !== null && formVal.keyOpinionLeader !== undefined ? String(formVal.keyOpinionLeader) : "0",
       adoption: formVal.adoption || "",
+      perceptionLadder: formVal.perceptionLadder || "0",
       marketingTools: [...(formVal.marketingTools || [])].sort(),
       socialType: formVal.socialType || "0", campaign: formVal.campaign || "0",
       commondisease: [...(formVal.commondisease || [])].map(String).sort(),
@@ -419,8 +430,7 @@ function CreateCustomer() {
 
       const repeats = f.scope === "clinic" && (
         f.type === "file" ||
-        c.headerId === CONTACT_HEADER_ID ||
-        PLAIN_HEADERS.includes(c.headerId)
+        c.headerId === CONTACT_HEADER_ID
       );
       const rows = repeats ? clinics.map((_, i) => i) : [0];
       rows.forEach((i) => {
@@ -492,7 +502,7 @@ function CreateCustomer() {
       clinics[0] === c
         ? { ...c, potentiality: form.potentiality, loyalty: form.loyalty, frequency: form.frequency }
         : c;
-    const sentClinics =
+    let sentClinics =
       onlyChanged && originalClinics?.length
         ? filteredClinics.filter((c) => {
             const o = origMap.get(String(c.clinicId));
@@ -501,12 +511,44 @@ function CreateCustomer() {
           })
         : filteredClinics;
 
+    // Nothing changed in contact info -> still send the 1st clinic as default
+    if (onlyChanged && sentClinics.length === 0 && filteredClinics.length > 0) {
+      sentClinics = [filteredClinics[0]];
+    }
+
     const brandSubCatID = brandData.map((b) => b.subCatId);
     const brandFocus = brandData.map((b) => Number(b.focus) || 0);
     const brandRemainder = brandData.map((b) => Number(b.reminder) || 0);
     const prescribedBrands = brandsPrescribed.filter((b) => b.prescribed === 1).map((b) => b.subCatId);
 
     const norm = (v) => String(v ?? "").trim().toLowerCase();
+
+    // Name of the selected "Pharmacy Attached" option (saved as pharma_name).
+    // Prefers the name stored on the clinic at selection time, then looks it up
+    // in the current options list as a fallback.
+    const getPharmaName = (c) => {
+      const pid = String(c.pharmacyAttached ?? "0");
+      if (!pid || pid === "0") return "";
+      if (c.pharmacistName) return c.pharmacistName;
+      const opt = pharmacyOptions.find((p) => String(p.id) === pid);
+      return opt?.name || "";
+    };
+
+    // Potentiality class name (e.g. "BRONZ") for a clinic.
+    // Clinic 0 uses the form value; others use their own.
+    const getPClassName = (c, i) => {
+      const pid = String((i === 0 ? form.potentiality : c.potentiality) ?? "");
+      const opt = potentialityOptions.find((o) => String(o.id) === pid);
+      return opt?.cat_type || "";
+    };
+
+    // Beat name for a clinic, from that clinic's own beat options.
+    const getBeatName = (c) => {
+      const bid = String(c.beat ?? "");
+      if (!bid || bid === "0") return "";
+      const opt = (c.beatOptions || []).find((b) => String(b.id) === bid);
+      return opt?.beat_name || "";
+    };
 
     const customerClinic = sentClinics.map((c) => {
       const i = clinics.indexOf(c);
@@ -528,6 +570,7 @@ function CreateCustomer() {
         customeClinicContactNo: c.contactNo || "",
         customeClinicHospitalAttched: c.hospitalAttached || "0",
         customeClinicPharmacyAttached: c.pharmacyAttached || "0",
+        pharmaname: getPharmaName(c),
         customerClinicMeetingDays: c.meetingDays || [],
         customeClinicTime: c.meetingTime || "",
         customerClinicRepIncharge: form.cusType === "1" ? (c.repIncharge || "0") : (c.repInchargePOS || "0"),
@@ -543,6 +586,11 @@ function CreateCustomer() {
         customerPotentiality: (i === 0 ? form.potentiality : c.potentiality) || "0",
         customeLoyalty: (i === 0 ? form.loyalty : c.loyalty) || "4",
         customerFrequency: (i === 0 ? form.frequency : c.frequency) || "0",
+
+        // NEW: used by backend to build display_name
+        pClassName: getPClassName(c, i),
+        beatName: getBeatName(c),
+
         clinic_photo: typeof c.clinicPhoto === "string" ? c.clinicPhoto : "",
         clinic_photo_removed: c.clinicPhoto === null ? 1 : 0,
         letter_head_photo: typeof c.letterHead === "string" ? c.letterHead : "",
@@ -577,7 +625,8 @@ function CreateCustomer() {
       customeLoyalty: form.loyalty || "4",
       customeLoyaltyType: form.loyaltyType || "1",
       customerKOL: form.keyOpinionLeader || "0",
-      adoption: form.adoption || "1",
+      adoption: form.adoption || "0",
+      percep_lader_id: form.perceptionLadder || "0",
       customeCompetitorPref: form.competitorPref || "",
       customeMarketingTools: Array.isArray(form.marketingTools) ? form.marketingTools : [],
       customeSocialType: form.socialType || "0",
@@ -932,6 +981,7 @@ function CreateCustomer() {
     loadIfNeeded({ key: "Campaign", state: campaignoption, setter: setCampaignOption, apiCall: "/getCampaign" });
     loadIfNeeded({ key: "Customer-Payment Method", state: payModeOptions, setter: setPayModeOptions, apiCall: "/getPayMode" });
     loadIfNeeded({ key: "Currency", state: currencyOptions, setter: setCurrencyOptions, apiCall: "/getCurrency" });
+    loadIfNeeded({ key: "Perception Ladder", state: perceptionOptions, setter: setPerceptionOptions, apiCall: "/getPerceptionLadder" });
     loadIfNeeded({
       key: fieldConfig["City"]?.show ? "City" : "Shipping City",
       state: cityOptions, setter: setCityOptions, apiCall: "/cityData",
@@ -1134,6 +1184,7 @@ function CreateCustomer() {
           frequency: String(d.cus_visit_freq || ""),
           keyOpinionLeader: d.kol_stat !== null && d.kol_stat !== undefined ? String(d.kol_stat) : "0",
           adoption: String(d.current_zone_id || "0"),
+          perceptionLadder: String(d.percep_lader_id || "0"),
           marketingTools: d.tool_id ? String(d.tool_id).split(",").filter((x) => x && x !== "0") : [],
           region: String(d.reg_id || "0"),
           competitorPref: d.comp_pref || "",
@@ -1329,7 +1380,7 @@ function CreateCustomer() {
                 phChain: String(c.chain_id || c.ph_chain || (idx === 0 ? d.chain_id : 0) || "0"),
                 hospitalAttached: String(c.hospital_id || "0"),
                 pharmacyAttached: String(c.pharmacy_id || "0"),
-                pharmacistName: c.pharmacy_cont_person || "",
+                pharmacistName: c.pharma_name  || "",
                 meetingTime: c.visit_time || "",
                 meetingDays: c.visit_day ? c.visit_day.split(",").filter(Boolean) : [],
                 clinicPhoto: c.clinic_photo || "",
@@ -1470,6 +1521,12 @@ function CreateCustomer() {
               const v = String(e.target.value);
               if (f.sp === "cusType") return handleAccTypeChange(v);
               if (f.sp === "region") return handleRegionChange(v);
+              // Pharmacy Attached: also keep the selected pharmacy's name on the
+              // clinic so it can be saved as pharma_name.
+              if (f.key === "pharmacyAttached") {
+                const sel = options.find((o) => String(o?.[optionValueKey]) === v);
+                updateClinic(idx, "pharmacistName", v === "0" ? "" : (sel?.name || ""));
+              }
               change(f, idx, v);
             }}
             options={options}
@@ -1486,12 +1543,12 @@ function CreateCustomer() {
         break;
       }
 
-      case "multi": {
+     case "multi": {
         const opts = optionSets[f.opts] || [];
         const sel = Array.isArray(value) ? value : [];
         out.push(cell(
           <Autocomplete
-            multiple size="small" fullWidth disableCloseOnSelect
+            multiple size="small" fullWidth
             options={opts}
             getOptionLabel={(o) => o?.[f.lk] || ""}
             isOptionEqualToValue={(o, v) => String(o.id) === String(v.id)}
@@ -1844,11 +1901,6 @@ function CreateCustomer() {
   ]);
   const contactBlockId = CONTACT_HEADER_ID;
 
-  const NO_CARRY = ["Chain Name"];
-  const carryTokens = plainSections
-    .flatMap((s) => sectionTokens(s, false, true))
-    .filter((l) => !NO_CARRY.includes(l));
-
   const showCompetitor = isVisible("Competitor Mapping");
   const competitorInSection = showCompetitor && otherSections.some((s) => s.id === competitorHeaderId && !blockIds.has(s.id));
 
@@ -1881,35 +1933,44 @@ function CreateCustomer() {
           {list.map((clinic, idx) => {
             const tokens = idx === 0
               ? [...ownTokens, ...formTokens].sort((a, b) => ordOf(a) - ordOf(b))
-              : [...(isContact ? carryTokens : []), ...ownTokens];
+              : [...ownTokens];
+
+            const accKey = `${s.id}-${clinic._key ?? idx}`;
+            const isExpanded = expandedClinics[accKey] !== false;
+            const showAdd = isContact && idx === 0;
 
             return (
               <Box key={clinic._key ?? idx} sx={{ p: 0, overflow: "hidden" }}>
-                <Accordion defaultExpanded sx={{ boxShadow: "none" }}>
+                <Accordion
+                  expanded={isExpanded}
+                  onChange={(e, ex) => setExpandedClinics((p) => ({ ...p, [accKey]: ex }))}
+                  sx={{ boxShadow: "none" }}
+                >
                   <AccordionSummary
                     expandIcon={
-                      idx === 0 ? (
-                        isContact ? (
-                          <Tooltip title={limitReached ? `Maximum ${maxClinics} ${title}` : `Add ${title}`}>
-                            <span>
-                              <IconButton
-                                component="span" role="button" color="primary" disabled={limitReached}
-                                onClick={(e) => { e.stopPropagation(); addClinic(); }}
-                              >
-                                <AddCircleOutlineIcon />
-                              </IconButton>
-                            </span>
-                          </Tooltip>
-                        ) : <ExpandMoreIcon />
-                      ) : (
-                        <Tooltip title={`Remove this ${title}`}>
-                          <IconButton component="span" role="button" color="error" onClick={(e) => { e.stopPropagation(); }}>
-                            <RemoveCircleOutlineIcon />
-                          </IconButton>
+                      showAdd ? (
+                        <Tooltip title={limitReached ? `Maximum ${maxClinics} ${title}` : `Add ${title}`}>
+                          <span style={{display:'flex',flexDirection:'row',alignItems:'center'}}>
+                            <IconButton
+                              component="span" role="button" color="primary" disabled={limitReached}
+                              onClick={(e) => { e.stopPropagation(); addClinic(); }}
+                            >
+                              <AddCircleOutlineIcon />
+                            </IconButton>
+                            <ExpandMoreIcon />
+                          </span>
                         </Tooltip>
+                      ) : (
+                        <ExpandMoreIcon />
                       )
                     }
-                    sx={{ borderTop: "4px solid #2196f3", "& .MuiAccordionSummary-expandIconWrapper.Mui-expanded": { transform: "none" } }}
+                    sx={{
+                      borderTop: "4px solid #2196f3",
+                      // keep the Add icon from rotating; other contacts rotate normally
+                      ...(showAdd && {
+                        "& .MuiAccordionSummary-expandIconWrapper.Mui-expanded": { transform: "none" },
+                      }),
+                    }}
                   >
                     <Typography variant="h6" color="initial" sx={{ ...subHeaderStyle, mt: 2 }}>
                       {isContact ? `${title} (${idx + 1})` : title}

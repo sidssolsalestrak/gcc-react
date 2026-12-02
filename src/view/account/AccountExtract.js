@@ -10,7 +10,8 @@ import {
   TextField,
   Autocomplete,
   IconButton, Button,
-  Backdrop, CircularProgress as MuiCircularProgress
+  Backdrop, CircularProgress as MuiCircularProgress,
+  Typography
 } from "@mui/material";
 import { useNavigate, useParams, useLocation } from "react-router-dom";
 import api from "../../services/api";
@@ -100,7 +101,7 @@ function AccountExtract() {
 
   const fetchUserType = async () => {
     try {
-      const res = await api.post("/getUserType");
+      const res = await api.post("/getAccountuserType");
       setUserTypeData(res.data.data || []);
     } catch (err) {
       console.error(err);
@@ -304,7 +305,7 @@ function AccountExtract() {
       renderCell: ({ row }) => `${row.main_id}_${row.sub_id}`,
     },
 
-    { field: "stk_name", headerName: masterPanel["STKS"] || "Distributor", sortable: true, width: 150 },
+    // { field: "stk_name", headerName: masterPanel["STKS"] || "Distributor", sortable: true, width: 150 },
 
     { field: "sup_name", headerName: "WD Name", sortable: true, width: 150 },
 
@@ -315,20 +316,41 @@ function AccountExtract() {
       headerName: masterPanel["PCLS"] || "Potential Class",
       sortable: true,
       width: 120,
+      renderCell:(params)=>(
+        <Typography sx={{fontSize:'13px'}}>
+        {params.row.P_class}
+        </Typography>
+      )
     },
-
+    {
+      field: "l_class",
+      headerName:"Loyalty Class",
+      sortable: true,
+      width: 120,
+      renderCell:(params)=>(
+        <Typography sx={{fontSize:'13px'}}>
+          {params.row.l_class} 
+        </Typography>
+      )
+    },
     {
       field: "cus_visit_freq",
       headerName: "Frequency Class",
       sortable: true,
       width: 120,
+      type:'alignright'
     },
 
     { field: "area_name", headerName: masterPanel["AREA"] || "Area", sortable: true, width: 150 },
-
+    { field:"", headerName:'KOL'},
     { field: "beat_name", headerName: `${masterPanel["BEAT"] || "Beat"}/${masterPanel["TERR"] || "Territory"}`, sortable: true, width: 150 },
 
-    { field: "mobile", headerName: "Mobile No", sortable: true, width: 150 },
+    { field: "mobile", headerName: "Mobile No. | Email ID", sortable: true, 
+      width: 150,
+      renderCell:(params)=>(
+        <Typography>{params.row.mobile?`${params.row.mobile} | `:''}{params.row.email?`${params.row.email}`:''}</Typography>
+      )
+    },
   ];
 
   const ExcelColumns = [
@@ -440,7 +462,6 @@ function AccountExtract() {
                 >
                   <MenuItem value={0}>All</MenuItem>
                   {userTypeData
-                    .filter((u) => u.id >= 6 && u.id <= 10)
                     .map((u) => (
                       <MenuItem key={u.id} value={u.id}>
                         {u.client_alias}
@@ -450,25 +471,28 @@ function AccountExtract() {
               </FormControl>
             </Grid>
 
-            {/* USER */}
+           {/* USER */}
             <Grid size={{ xs: 12, md: 2, lg: 2.8 }}>
               <Autocomplete
                 size="small"
-                options={[{ id: 0, full_name: "All" }, ...userData]}
-                getOptionLabel={(option) => option.full_name || ""}
-                isOptionEqualToValue={(option, value) => option.id === value.id}
-                renderOption={(props, option) => (
-                  <li {...props} key={option.id}>
-                    {option.full_name}
-                  </li>
-                )}
+                options={[{ user_id: 0, user_name: "All" }, ...userData]}
+                getOptionLabel={(option) => option.user_name || ""}
+                isOptionEqualToValue={(option, value) => option.user_id === value.user_id}
+                renderOption={(props, option) => {
+                  const { key, ...rest } = props;
+                  return (
+                    <li {...rest} key={option.user_id}>
+                      {option.user_name}
+                    </li>
+                  );
+                }}
                 value={
-                  userData.find((u) => u.id === selectedUser) ||
-                  (selectedUser === 0 ? { id: 0, full_name: "All" } : null)
+                  userData.find((u) => Number(u.user_id) === Number(selectedUser)) ||
+                  (selectedUser === 0 ? { user_id: 0, user_name: "All" } : null)
                 }
-                onChange={(e, val) => setSelectedUser(val ? val.id : '')}
+                onChange={(e, val) => setSelectedUser(val ? val.user_id : "")}
                 renderInput={(params) => (
-                  <TextField {...params}  label={masterPanel["USER"] || "User"} size="small" />
+                  <TextField {...params} label={masterPanel["USER"] || "User"} size="small" />
                 )}
               />
             </Grid>
