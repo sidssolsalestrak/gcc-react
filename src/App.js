@@ -482,7 +482,7 @@ function App() {
             <Route path='/detailing/add_det_mrt' element={<UploadNewMrt />}   />
             <Route path="/detailing/add_new_detailing_mrt/:editId?" element={<AddNewDetailingMRT />}   />
             <Route path="/detailing/add_det/:typeId?" element={<UploadDetailing />} />
-            <Route path="/detailing/add_new_detailing/:id?/:popup?" element={<AddNewDetailingMRT />} />
+            <Route path="/detailing/add_new_detailing/:editId?/:popup?" element={<AddNewDetailingMRT />} />
             <Route path="/detailing/doc_category/:id?" element={<DocCategory />} />
             <Route path="/detailing/doc_sub_category/:id?" element={<DocSubCat />} />
             <Route path="/detailing/edetailing/:bu?/:userType?" element={<EDetailing />} />
