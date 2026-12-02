@@ -165,7 +165,7 @@ function AccountMas() {
 
   const fetchUserType = async () => {
     try {
-      const response = await api.post("/getUserType");
+      const response = await api.post("/getAccountuserType");
       setUserType(response.data.data || []);
     } catch (error) {
       console.error("Error fetching user type:", error);
@@ -179,7 +179,7 @@ function AccountMas() {
   }
 
   try {
-    const res = await api.post("/getUsersByRegion", {
+    const res = await api.post("/getrenderUserNew", {
       country: selectedRegion,
       cus_req: cusReq,
       req_type: reqType,
@@ -339,41 +339,48 @@ function AccountMas() {
       width: 175,
     },
 
-      {
-      field: "account",
-      headerName: `${(masterPanel["ACCM"] || "Account").toUpperCase()} DETAILS`,
-      renderCell: ({ row }) => {
-        const name =  row.full_name;
-        const type = row.cus_type_id == 1 ? "HCP" : "Retailer";
+    {
+  field: "display_name",
+  headerName: `${masterPanel["ACCM"] || "Account"} Details`,
+  width: 300,
+  renderCell: ({ row }) => {
+   const name =  row.full_name;
+   const type = row.cus_type_id == 1 ? "HCP" : "Retailer";
 
-        const handleClick = () => {
-          if (![0, 2 , 1].includes(Number(accStat))) return;
+   const handleClick = () => {
+   if (![0, 2 , 1].includes(Number(accStat))) return;
 
-          if (decodedParams.cusReq == 2) {
-            navigate(`/customers/editDoctor/${btoa(row.id)}/${btoa(3)}/${btoa(row.request_type)}`);
-          } else {
-            navigate(`/customers/editDoctor/${btoa(row.id)}/${btoa(1)}/${btoa(0)}`);
-          }
-        };
-
-        return (
-          <div style={{ cursor: "pointer" }} onClick={handleClick}>
-            <div
-              style={{
-                fontSize: "1.125em",
-                color: row.cus_type_id == 1 ? "orange" : "blue",
-              }}
-            >
-              {type} | {name}
-            </div>
-            <div style={{ fontSize: "12px" }}>
-              {row.cat_type}-{row.cus_freq} | {row.clinic_name} | {row.ter_name}
-            </div>
-          </div>
-        );
-      },
-      width: decodedParams.cusReq == 2 ? 200 : 540,
-    },
+  if (decodedParams.cusReq == 2) {
+    navigate(`/customers/editDoctor/${btoa(row.id)}/${btoa(3)}/${btoa(row.request_type)}`);
+  } else {
+    navigate(`/customers/editDoctor/${btoa(row.id)}/${btoa(1)}/${btoa(0)}`);
+    }
+    };
+    return(
+    <Box
+      onClick={()=>handleClick()}
+      sx={{
+        display: "grid",
+        gridTemplateColumns: "36px 1fr",
+        columnGap: "10px",
+        alignItems: "center",
+        "& p": { margin: 0, lineHeight: 1.4 },
+        "& [data-role='avatar']": {
+          gridRow: "1 / span 2",          // avatar spans both text lines
+          width: 28,
+          height: 28,
+          borderRadius: "50%",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          fontSize: 12,
+          fontWeight: 700,
+        },
+      }}
+      dangerouslySetInnerHTML={{ __html: row.display_name_web || "" }}
+    />)
+   },
+   },
 
     {
       field: "status",
@@ -1032,37 +1039,37 @@ const handleRejectAll = () => {
 
           <Grid size={{ xs: 12, md: 2 }}>
             <FormControl fullWidth size="small">
-             <Autocomplete
+              <Autocomplete
                 size="small"
-                options={[{ id: 0, full_name: "All" }, ...userData]}
+                options={[{ user_id: 0, user_name: "All" }, ...userData]}
                 getOptionLabel={(option) => {
-                  if (option.id === 0) return "All";
-                  return `${option.full_name}${cusReq == 2 && option.count ? ` (${option.count})` : ""}`;
+                  if (option.user_id === 0) return "All";
+                  return `${option.user_name}${cusReq == 2 && option.count ? ` (${option.count})` : ""}`;
                 }}
-                isOptionEqualToValue={(option, value) => option.id === value.id}
+                isOptionEqualToValue={(option, value) => option.user_id === value.user_id}
                 renderOption={(props, option) => {
-                  if (option.id === 0) {
+                  const { key, ...rest } = props;
+                  if (option.user_id === 0) {
                     return (
-                      <li {...props} key={0}>
+                      <li {...rest} key={0}>
                         All
                       </li>
                     );
                   }
 
                   return (
-                    <li {...props} key={option.id}>
-                      {option.full_name}
+                    <li {...rest} key={option.user_id}>
+                      {option.user_name}
                       {cusReq == 2 && option.count ? ` (${option.count})` : ""}
                     </li>
                   );
                 }}
                 value={
-                  userData.find((u) => u.id === selectedUser) ||
-                  (selectedUser === 0 ? { id: 0, full_name: "All" } : null)
+                  userData.find((u) => Number(u.user_id) === Number(selectedUser)) ||
+                  (selectedUser === 0 ? { user_id: 0, user_name: "All" } : null)
                 }
                 onChange={(e, newValue) => {
-                  const userId = newValue ? newValue.id : "";
-                  console.log("userId in onchange",userId)
+                  const userId = newValue ? newValue.user_id : "";
                   setSelectedUser(userId);
                   handleLoad(userId);
                 }}

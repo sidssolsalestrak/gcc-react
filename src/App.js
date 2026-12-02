@@ -121,6 +121,8 @@ function App() {
     "Users/users_list": ["users/adminUserNew"],
     "customers/AllDoctors": ["customers/editDoctor"],
     upload_closing: ["upload_closing/index"],
+    "detailing/add_det_mrt":["detailing/add_new_detailing_mrt"],
+    "detailing/add_det":["detailing/add_new_detailing"]
   };
 
   const getBasePath = (url) => {
