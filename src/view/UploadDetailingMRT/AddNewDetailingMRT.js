@@ -914,24 +914,28 @@ function AddNewDetailing() {
         }
     };
 
-    // Auto-open the preview when navigated from the edetailing page
-    // (navigate(path, { state: { openPreview: true } }))
-    useEffect(() => {
-        if (!location.state?.openPreview || decodedId <= 0) return;
-        if (previewTriggered.current) return;
+    // Auto-open the preview when opened from the edetailing page
+// (new tab with ?preview=1, or navigate with state { openPreview: true })
+const wantsPreview =
+    !!location.state?.openPreview ||
+    new URLSearchParams(location.search).get("preview") === "1";
 
-        // wait until fetchEditData has filled the form
-        if (Number(form.type) === 0) return;
+useEffect(() => {
+    if (!wantsPreview || decodedId <= 0) return;
+    if (previewTriggered.current) return;
 
-        // zip / HTML type needs folder + file name before it can be viewed
-        if (Number(form.type) === 1 && (!storedFolder || !storedPdfName)) return;
+    // wait until fetchEditData has filled the form
+    if (Number(form.type) === 0) return;
 
-        previewTriggered.current = true;
-        handleViewDetailing();
+    // zip / HTML type needs folder + file name before it can be viewed
+    if (Number(form.type) === 1 && (!storedFolder || !storedPdfName)) return;
 
-        // clear the flag so refresh / back does not reopen the preview
-        navigate(location.pathname, { replace: true, state: null });
-    }, [location.state?.openPreview, decodedId, form.type, storedFolder, storedPdfName]);
+    previewTriggered.current = true;
+    handleViewDetailing();
+
+    // clear the flag so refresh / back does not reopen the preview
+    navigate(location.pathname, { replace: true, state: null });
+}, [wantsPreview, decodedId, form.type, storedFolder, storedPdfName]);
 
     // HTML detailing with extracted pages waiting to be added: show only that section.
     // Once they are added (no temp pages left) the form + "Detailing Preview Images" show together.

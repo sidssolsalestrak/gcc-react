@@ -1078,13 +1078,12 @@ function AddUser() {
     }
 
     // HCP / POS Call Rate: only for user types 8, 9, 10
-    if (showRates) {
       if (req("HCP Call Rate") && empty(hcpRate))
         temp.hcpRate = `${lbl("HCP Call Rate", "HCP Call Rate")} is required`;
       if (req("POS Call Rate") && empty(posRate))
         temp.posRate = `${lbl("POS Call Rate", "POS Call Rate")} is required`;
-    }
-    // Coaching Target: hidden for user types 9 and 11, so not validated there
+
+      // Coaching Target: hidden for user types 9 and 11, so not validated there
     if (showCoaching && req("Coaching Target") && empty(coachingTgt))
       temp.coachingTgt = `${lbl("Coaching Target", "Coaching Target")} is required`;
 
@@ -1334,13 +1333,13 @@ function AddUser() {
 
       // PHP-backed fields — keys are the Excel table_column_name values.
       // Submission Rules fields apply only to user type >= 6, so send 0 otherwise.
-      formData.append("rule_plan_reshed", showRules ? planResched : 0);
-      formData.append("rule_call_obj_type", showRules ? callObjType : 0);
-      formData.append("rule_call_obj", showRules ? callObj : 0);
-      formData.append("rule_plan_camp", showRules ? planCamp : 0);
-      formData.append("rule_plan_va", showRules ? planVa : 0);
-      formData.append("rule_inv_amt", showRules ? eventInvAmt : 0);
-      formData.append("rule_roi_amt", showRules ? eventRoiAmt : 0);
+      formData.append("rule_plan_reshed",  planResched || 0);
+      formData.append("rule_call_obj_type",  callObjType || 0);
+      formData.append("rule_call_obj",  callObj || 0);
+      formData.append("rule_plan_camp",  planCamp || 0);
+      formData.append("rule_plan_va",planVa || 0);
+      formData.append("rule_inv_amt",  eventInvAmt || 0);
+      formData.append("rule_roi_amt", eventRoiAmt || 0);
       formData.append("rule_photo_type", photoMedia || 0);
       formData.append("rule_add_account", accountCreation || 0);
       formData.append("event_rule", eventRule || 0);
@@ -1349,15 +1348,15 @@ function AddUser() {
       // Coaching Submission rules (user type >= 6, not for 9 / 11)
       formData.append(
         "rule_coaching",
-        showRules && showCoaching ? coachSubCutoff : 0,
+        showCoaching ? coachSubCutoff : 0,
       );
       formData.append(
         "rule_coaching_weekend",
-        showRules && showCoaching && showCoachWeekend ? coachWeekend : "",
+        showCoaching && showCoachWeekend ? coachWeekend : "",
       );
       formData.append(
         "rule_coaching_lag",
-        showRules && showCoaching && showCoachRsDay
+        showCoaching && showCoachRsDay
           ? coachRsDay
             ? coachRsDay
             : 0
@@ -1369,8 +1368,8 @@ function AddUser() {
       formData.append("exp_rule_lag", showExpLag ? expLagDay || 1 : 0);
       formData.append("exp_rule_dt", showExpDate ? expDate || 5 : 0);
       // HCP / POS rates apply only to user types 8, 9, 10
-      formData.append("hcp_cl_rate", showRates ? hcpRate || 0 : 0);
-      formData.append("pos_cl_rate", showRates ? posRate || 0 : 0);
+      formData.append("hcp_cl_rate", hcpRate || 0);
+      formData.append("pos_cl_rate", posRate || 0);
       formData.append("coaching_tgt", showCoaching ? coachingTgt || 0 : 0);
 
       formData.append("rep_sub_cutoff", repSubCutoff);
@@ -1973,6 +1972,18 @@ function AddUser() {
 
   const errText = { color: "#d32f2f", fontSize: "9px", ml: 1 };
 
+  // Free-text fields: letters, digits, space and only _ - /
+const SAFE_TEXT_REGEX = /^[a-zA-Z0-9\s_\-/]*$/;
+
+const safeTextChange =
+  (setter, { trimStart = true } = {}) =>
+  (e) => {
+    let val = e.target.value;
+    if (trimStart) val = val.replace(/^\s+/, "");
+    if (!SAFE_TEXT_REGEX.test(val)) return; // ignore disallowed characters
+    setter(val);
+  };
+
   // numeric-only (optional single decimal) input handler for rate / target fields
   const numericChange = (setter) => (e) => {
     const val = e.target.value;
@@ -2114,10 +2125,7 @@ function AddUser() {
                     value={employeeCode}
                     required={req("Employee Code")}
                     onBlur={(e) => checkEmpCodeDuplicate(e.target.value)}
-                    onChange={(e) => {
-                      const onlyText = e.target.value.replace(/^\s+/, "");
-                      setEmployeeCode(onlyText);
-                    }}
+                    onChange={safeTextChange(setEmployeeCode)}
                     error={Boolean(
                       errors.employeeCode || duplicateErrors.employeeCode,
                     )}
@@ -2261,10 +2269,7 @@ function AddUser() {
                     required={req("Any Other Reference")}
                     error={Boolean(errors.otherRef)}
                     helperText={errors.otherRef}
-                    onChange={(e) => {
-                      const onlyText = e.target.value.replace(/^\s+/, "");
-                      setOtherRef(onlyText);
-                    }}
+                    onChange={safeTextChange(setOtherRef)}
                   />
                 </Grid>
               )}
@@ -2371,10 +2376,7 @@ function AddUser() {
                     minRows={3}
                     value={address}
                     required={req("Address")}
-                    onChange={(e) => {
-                      const onlyText = e.target.value.replace(/^\s+/, "");
-                      setAddress(onlyText);
-                    }}
+                    onChange={safeTextChange(setAddress)}
                     error={Boolean(errors.address)}
                     helperText={errors.address}
                   />
@@ -2397,10 +2399,7 @@ function AddUser() {
                     fullWidth
                     size="small"
                     value={hq}
-                    onChange={(e) => {
-                      const onlyText = e.target.value.replace(/^\s+/, "");
-                      setHQ(onlyText);
-                    }}
+                    onChange={safeTextChange(setHQ)}
                     error={Boolean(errors.hq)}
                     helperText={errors.hq}
                     required={req("HQ")}
@@ -2596,7 +2595,7 @@ function AddUser() {
               )}
 
               {/* HCP Call Rate (user types 8, 9, 10 only) */}
-              {showRates && show("HCP Call Rate") && (
+              {show("HCP Call Rate") && (
                 <Grid size={{ xs: 12, sm: 6 }}>
                   <TextField
                     label={lbl("HCP Call Rate", "HCP Call Rate")}
@@ -2613,7 +2612,7 @@ function AddUser() {
               )}
 
               {/* POS Call Rate (user types 8, 9, 10 only) */}
-              {showRates && show("POS Call Rate") && (
+              {show("POS Call Rate") && (
                 <Grid size={{ xs: 12, sm: 6 }}>
                   <TextField
                     label={lbl("POS Call Rate", "POS Call Rate")}
@@ -3090,7 +3089,7 @@ function AddUser() {
                           fullWidth
                           size="small"
                           value={deactivateRemarks}
-                          onChange={(e) => setDeactivateRemarks(e.target.value)}
+                         onChange={safeTextChange(setDeactivateRemarks)}
                           error={Boolean(errors.deactivateRemarks)}
                           helperText={errors.deactivateRemarks}
                           placeholder={`Enter ${lbl("Remarks", "Remarks")} on Deactivation`}
@@ -3202,7 +3201,7 @@ function AddUser() {
               )}
 
               {/* Plan Rescheduling — PHP: rule_plan_reshed (user type >= 6) */}
-              {showRules && show("Plan Rescheduling") && (
+              {show("Plan Rescheduling") && (
                 <Grid size={{ xs: 12, sm: 6 }}>
                   <CommonAppSelect
                     label={lbl("Plan Rescheduling", "Plan Rescheduling")}
@@ -3220,7 +3219,7 @@ function AddUser() {
               )}
 
               {/* Call Objective Type — PHP: rule_call_obj_type (user type >= 6) */}
-              {showRules && show("Call Objective Type") && (
+              {show("Call Objective Type") && (
                 <Grid size={{ xs: 12, sm: 6 }}>
                   <CommonAppSelect
                     label={lbl(
@@ -3238,7 +3237,7 @@ function AddUser() {
               )}
 
               {/* Call Objective — PHP: rule_call_obj (user type >= 6) */}
-              {showRules && show("Call Objective") && (
+              {show("Call Objective") && (
                 <Grid size={{ xs: 12, sm: 6 }}>
                   <CommonAppSelect
                     label={lbl("Call Objective", "Plan Call Objective")}
@@ -3253,7 +3252,7 @@ function AddUser() {
               )}
 
               {/* Plan Campaign — PHP: rule_plan_camp (user type >= 6) */}
-              {showRules && show("Plan Campaign") && (
+              {show("Plan Campaign") && (
                 <Grid size={{ xs: 12, sm: 6 }}>
                   <CommonAppSelect
                     label={lbl("Plan Campaign", "Plan Campaign")}
@@ -3268,7 +3267,7 @@ function AddUser() {
               )}
 
               {/* Plan VA's — PHP: rule_plan_va (user type >= 6) */}
-              {showRules && show("Plan VA's") && (
+              {show("Plan VA's") && (
                 <Grid size={{ xs: 12, sm: 6 }}>
                   <CommonAppSelect
                     label={lbl("Plan VA's", "Plan VA's")}
@@ -3376,7 +3375,7 @@ function AddUser() {
               )}
 
               {/* Event Reporting Inv Amt Entry — PHP: rule_inv_amt (user type >= 6) */}
-              {showRules && show("Event Reporting Inv Amt Entry") && (
+              {show("Event Reporting Inv Amt Entry") && (
                 <Grid size={{ xs: 12, sm: 6 }}>
                   <CommonAppSelect
                     label={lbl(
@@ -3397,7 +3396,7 @@ function AddUser() {
               )}
 
               {/* Event Reporting ROI Entry — PHP: rule_roi_amt (user type >= 6) */}
-              {showRules && show("Event Reporting ROI Entry") && (
+              {show("Event Reporting ROI Entry") && (
                 <Grid size={{ xs: 12, sm: 6 }}>
                   <CommonAppSelect
                     label={lbl(
@@ -3418,8 +3417,7 @@ function AddUser() {
               )}
 
               {/* Coaching Submission Cutoff — PHP: rule_coaching (user type >= 6, not 9 / 11) */}
-              {showRules &&
-                showCoaching &&
+              {showCoaching &&
                 show("Coaching Submission Cutoff") && (
                   <Grid size={{ xs: 12, sm: 6 }}>
                     <CommonAppSelect
@@ -3465,8 +3463,7 @@ function AddUser() {
                 )}
 
               {/* Weekend Day for Coaching Submission — PHP: rule_coaching_weekend */}
-              {showRules &&
-                showCoaching &&
+              { showCoaching &&
                 showCoachWeekend &&
                 show("Weekend Day for Coaching Submission") && (
                   <Grid size={{ xs: 12, sm: 6 }}>
@@ -3486,8 +3483,7 @@ function AddUser() {
                 )}
 
               {/* Coaching Standard Lag Day — PHP: rule_coaching_lag */}
-              {showRules &&
-                showCoaching &&
+              {showCoaching &&
                 showCoachRsDay &&
                 show("Coaching Standard Lag Day") && (
                   <Grid size={{ xs: 12, sm: 6 }}>
