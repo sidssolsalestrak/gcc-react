@@ -278,8 +278,8 @@ function App() {
               element={<ReportingTabs />}
             />
 
-            <Route
-              path="/customers/AllDoctors/:reqType?/:country?/:user?/:userType?/:cusReq?/:beatId?/:login_id?"
+           <Route
+              path="/customers/AllDoctors/:reqType?/:zone?/:user?/:userType?/:cusReq?/:beatId?/:login_id?"
               element={<AccountMas />}
             />
             <Route

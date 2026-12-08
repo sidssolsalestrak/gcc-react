@@ -24,11 +24,12 @@ import { getMasterPanel } from "../../services/masterPanelService";
 import usePageTitle from "../../services/usePageTitle";
 
 function AccountTransfer() {
-    const [allRegion, setAllRegion] = useState([])
+    // CHANGE: Region -> Zone (same as AccountMas). allRegion/selRegion renamed to allZone/selZone
+    const [allZone, setAllZone] = useState([])
     const [allFromTransferList, setAllFromTransferList] = useState([])
     const [allBeat, setAllBeat] = useState([])
     const [allToTransferList, setAllToTransferList] = useState([])
-    const [selRegion, setSelRegion] = useState({ id: 0, reg_name: "Select" })
+    const [selZone, setSelZone] = useState({ id: 0, zone_name: "Select" })
     const [selFromUser, setSelFromUser] = useState(null)
     const [selToUser, setSelToUser] = useState(null)
     const [selBeat, setSelBeat] = useState([])
@@ -109,16 +110,18 @@ function AccountTransfer() {
         })
     }
 
+    // CHANGE: load zones instead of regions
     useEffect(() => {
-        fetchRegion()
+        fetchZone()
     }, [])
 
+    // CHANGE: runs when the selected zone changes
     useEffect(() => {
         resetFields()
-        // call the API only when a real region is selected (id 0 = "Select")
-        if (!selRegion || !selRegion.id) return
-        fetchFromListTransfer(selRegion.id)
-    }, [selRegion])
+        // call the API only when a real zone is selected (id 0 = "Select")
+        if (!selZone || !selZone.id) return
+        fetchFromListTransfer(selZone.id)
+    }, [selZone])
 
     useEffect(() => {
         if (!selFromUser) {
@@ -126,7 +129,7 @@ function AccountTransfer() {
             return
         }
         resetField2()
-        fetchToListTransfer(selRegion?.id, selFromUser?.user_id)
+        fetchToListTransfer(selZone?.id, selFromUser?.user_id)
         fetchBeatData(selFromUser?.user_id)
     }, [selFromUser])
 
@@ -169,12 +172,12 @@ function AccountTransfer() {
     }
 
     // Reset everything when the Type (Account Share / Account Transfer) changes.
-    // Resetting selRegion back to "Select" also cascades through the existing
-    // selRegion useEffect, which already calls resetFields() — so we don't need
+    // Resetting selZone back to "Select" also cascades through the existing
+    // selZone useEffect, which already calls resetFields() — so we don't need
     // to duplicate that logic here.
     const handleTransferTypeChange = (e) => {
         setTransferType(e.target.value)
-        setSelRegion({ id: 0, reg_name: "Select" })
+        setSelZone({ id: 0, zone_name: "Select" })
     }
 
     const handleSelectAll = (e) => {
@@ -189,22 +192,24 @@ function AccountTransfer() {
         )
     }
 
-    const fetchRegion = async () => {
+    // CHANGE: fetchRegion -> fetchZone. Uses the same /getZoneData API as AccountMas
+    // (returns items with id and zone_name).
+    const fetchZone = async () => {
         try {
-            let payload = { zone_id: null }
-            let response = await api.post("/getRegionAcctransfer", payload)
-            let regionRes = Array.isArray(response.data.data) ? response.data.data : []
-            setAllRegion([{ id: 0, reg_name: "Select" }, ...regionRes])
+            const response = await api.post("/getZoneData", { zoneId: 0 })
+            const zoneRes = Array.isArray(response.data.data) ? response.data.data : []
+            setAllZone([{ id: 0, zone_name: "Select" }, ...zoneRes])
         }
         catch (err) {
             console.log(err)
         }
     }
 
-    const fetchFromListTransfer = async (regid) => {
-        if (!regid) return
+    // NOTE: the payload key regId is unchanged. It now carries the zone id.
+    const fetchFromListTransfer = async (zoneId) => {
+        if (!zoneId) return
         try {
-            let payload = { from_user_id: '', regId: regid }
+            let payload = { from_user_id: '', regId: zoneId }
             let response = await api.post('/getUserListTransfer', payload)
             let fromListRes = Array.isArray(response.data.data) ? response.data.data : []
             setAllFromTransferList(fromListRes)
@@ -214,10 +219,10 @@ function AccountTransfer() {
         }
     }
 
-    const fetchToListTransfer = async (reg_id, from_id) => {
-        if (!reg_id || !from_id) return
+    const fetchToListTransfer = async (zone_id, from_id) => {
+        if (!zone_id || !from_id) return
         try {
-            let payload = { from_user_id: from_id, regId: reg_id }
+            let payload = { from_user_id: from_id, regId: zone_id }
             let response = await api.post('/getUserListTransfer', payload)
             let toTransferRes = Array.isArray(response.data.data) ? response.data.data : []
             setAllToTransferList(toTransferRes)
@@ -267,8 +272,9 @@ function AccountTransfer() {
     const validateFields = () => {
         let newErrors = {};
 
-        if (!selRegion || selRegion.id === 0) {
-            newErrors.region = true;
+        // CHANGE: errors.region -> errors.zone
+        if (!selZone || selZone.id === 0) {
+            newErrors.zone = true;
         }
 
         if (!selFromUser) {
@@ -292,8 +298,9 @@ function AccountTransfer() {
     const handleTransferCustomer = async () => {
         setModifyLoading(true)
         try {
+            // NOTE: the payload key reg_id is unchanged. It now carries the zone id.
             let payload = {
-                reg_id: selRegion.id || null,
+                reg_id: selZone.id || null,
                 frm_user_id: selFromUser.user_id,
                 to_user_id: selToUser.user_id,
                 beat_id: selBeat.join(','),
@@ -364,46 +371,39 @@ function AccountTransfer() {
                     </Typography>
                     <Box sx={{ display: 'flex',textWrap:'nowrap' }}>
                         <Typography>{params.row.usertype} |</Typography>
+                        {/* reg_name here is the user's row data from the API, not the dropdown */}
                         <Typography>{params.row.reg_name}</Typography>
                     </Box>
                 </Box>
             )
         },
         {
-            field: "first_name",
-            headerName: `${masterPanel["ACCM"] || "Account"} Details`,
-            filterable: true,
-            renderCell: (params) => (
-                <Box>
-                    <Box
-                        sx={{
-                            display: 'flex',
-                            color: params.row.cus_type_id === 1
-                                ? 'orange'
-                                : params.row.cus_type_id === 2
-                                    ? 'blue'
-                                    : null,
-                            fontSize: '12px'
-                        }}
-                    >
-                        <Typography>
-                            {params.row.cus_type_id === 1
-                                ? "HCP |"
-                                : params.row.cus_type_id === 2
-                                    ? "Retailer |"
-                                    : null}
-                        </Typography>
-                        <Typography sx={{ml:0.1}}>{params.row.customer_id?`${params.row.customer_id} | `:''}</Typography>
-                        <Typography sx={{textWrap:'nowrap',ml:0.2}}>  {params.row.full_name}</Typography>
-                    </Box>
-                    <Box sx={{ display: 'flex' }}>
-                        <Typography sx={{textWrap:'nowrap'}}>{params.row.cat_type}-</Typography>
-                        <Typography sx={{textWrap:'nowrap'}}>{params.row.cus_freq}|</Typography>
-                        <Typography sx={{textWrap:'nowrap'}}>{params.row.clinic_name}|</Typography>
-                        <Typography sx={{textWrap:'nowrap'}}>{params.row.ter_name}</Typography>
-                    </Box>
-                </Box>
-            )
+          field: "display_name_web",
+          headerName: `${masterPanel["ACCM"] || "Account"} Details`,
+          width: 300,
+          renderCell: ({ row }) => 
+            (
+            <Box
+              sx={{
+                display: "grid",
+                gridTemplateColumns: "36px 1fr",
+                columnGap: "10px",
+                alignItems: "center",
+                "& p": { margin: 0, lineHeight: 1.4 },
+                "& [data-role='avatar']": {
+                  gridRow: "1 / span 2",          // avatar spans both text lines
+                  width: 28,
+                  height: 28,
+                  borderRadius: "50%",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  fontSize: 12,
+                  fontWeight: 700,
+                },
+              }}
+              dangerouslySetInnerHTML={{ __html: row.display_name_web || "" }}
+            />)
         },
         {
             field:"stk_code",
@@ -487,20 +487,21 @@ function AccountTransfer() {
                         </Grid>
                         <Grid size={{ md: 3.3, lg:2.3, xs: 12, sm: 4 }}>
                         <FormControl fullWidth>
+                            {/* CHANGE: Region dropdown -> Zone dropdown (label from masterPanel["ZONE"]) */}
                             <Autocomplete
-                                options={allRegion}
-                                getOptionLabel={(option) => option.reg_name || ""}
+                                options={allZone}
+                                getOptionLabel={(option) => option.zone_name || ""}
                                 getOptionKey={(option) => option.id}
                                 isOptionEqualToValue={(option, value) => option.id === value.id}
-                                value={selRegion}
-                                onChange={(e, newValue) => setSelRegion(newValue)}
+                                value={selZone}
+                                onChange={(e, newValue) => setSelZone(newValue)}
                                 renderInput={(params) => (
                                   <TextField
                                         {...params}
-                                        label={`${masterPanel["REGN"] || "Region"} *`}
+                                        label={`${masterPanel["ZONE"] || "Zone"} *`}
                                         size="small"
-                                        error={!!errors.region}
-                                        helperText={errors.region ? `Please Select ${masterPanel["REGN"] || "Region"}` : ""}
+                                        error={!!errors.zone}
+                                        helperText={errors.zone ? `Please Select ${masterPanel["ZONE"] || "Zone"}` : ""}
                                     />
                                 )}
                             />
