@@ -405,6 +405,30 @@ function AccountExtract() {
           borderRadius: "10px",
         }} >
           <Grid container spacing={2}>
+             {/* USER TYPE */}
+            <Grid size={{ xs: 12, md: 2, lg: 2 }}>
+              <FormControl fullWidth size="small">
+                <InputLabel>{masterPanel["USER"] || "User"} Type</InputLabel>
+                <Select
+                  value={selectedUserType}
+                  label={`${masterPanel["USER"] || "User"} Type`}
+                  onChange={(e) => {
+                    setSelectedUserType(e.target.value);
+                    setSelectedUser(0);
+                  }}
+                  MenuProps={{ PaperProps: { style: { maxHeight: 200 } } }}
+                >
+                  <MenuItem value={0}>All</MenuItem>
+                  {userTypeData
+                    .map((u) => (
+                      <MenuItem key={u.id} value={u.id}>
+                        {u.client_alias}
+                      </MenuItem>
+                    ))}
+                </Select>
+              </FormControl>
+            </Grid>
+
             {/* ZONE */}
             <Grid size={{ xs: 12, md: 2, lg: 2 }}>
               <FormControl required={URL !== 'extract_new'} fullWidth size="small">
@@ -443,30 +467,6 @@ function AccountExtract() {
                       {a.cus_type_name}
                     </MenuItem>
                   ))}
-                </Select>
-              </FormControl>
-            </Grid>
-
-            {/* USER TYPE */}
-            <Grid size={{ xs: 12, md: 2, lg: 2 }}>
-              <FormControl fullWidth size="small">
-                <InputLabel>{masterPanel["USER"] || "User"} Type</InputLabel>
-                <Select
-                  value={selectedUserType}
-                  label={`${masterPanel["USER"] || "User"} Type`}
-                  onChange={(e) => {
-                    setSelectedUserType(e.target.value);
-                    setSelectedUser(0);
-                  }}
-                  MenuProps={{ PaperProps: { style: { maxHeight: 200 } } }}
-                >
-                  <MenuItem value={0}>All</MenuItem>
-                  {userTypeData
-                    .map((u) => (
-                      <MenuItem key={u.id} value={u.id}>
-                        {u.client_alias}
-                      </MenuItem>
-                    ))}
                 </Select>
               </FormControl>
             </Grid>
