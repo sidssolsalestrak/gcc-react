@@ -15,10 +15,9 @@ import Layout from "../layout";
 import dayjs from "dayjs";
 import { LocalizationProvider, DatePicker } from "@mui/x-date-pickers";
 import { AdapterDayjs } from "@mui/x-date-pickers/AdapterDayjs";
-import { Download } from '../utils/downloadExcel/Download'
+import { Download } from "../utils/downloadExcel/Download";
 import useToast from "../utils/useToast";
 import { DownloadNoCell } from ".././utils/xlsnoCellsDownload/DownloadNoCell";
-import { getMasterPanel } from "../services/masterPanelService";
 import { jwtDecode } from "jwt-decode";
 import usePageTitle from "../services/usePageTitle";
 
@@ -42,26 +41,36 @@ function UserLog() {
     userType: 0,
     user: 0,
   });
-
-  const [masterPanel, setMasterPanel] = useState({});
+  const USER_MASTER_ID = 1;
+  const [fieldConfig, setFieldConfig] = useState({});
+  const lbl = (key, fallback) => fieldConfig[key]?.label || fallback;
 
   // labels derived from masterPanel with fallbacks
-  const userLabel = masterPanel["USER"] || "Users";
-  const departmentLabel = masterPanel["DEPT"] || "Department";
-  const zonelabel = masterPanel["ZONE"] || "Zone";
-  const regLabel = masterPanel["REGN"] || "Region";
-  const areaLabel = masterPanel["AREA"] || "Area";
-  const territoryLabel = masterPanel["TERR"] || "Territory";
-  const desigLabel = masterPanel["DESI"] || "Designation";
-  usePageTitle(`${userLabel} Log`)
+  const userLabel = "Users"; // no "Users" module row in getmasterLabelMas
+const userTypeLabel = lbl("User Type", "User Type");
+const desigLabel = lbl("Designation", "Designation");
+const nameLabel = lbl("First Name", "Name");
+usePageTitle(`${userLabel} Log`);
 
   useEffect(() => {
-    const loadMasterPanel = async () => {
-      const data = await getMasterPanel();
-      setMasterPanel(data);
-    };
-    loadMasterPanel();
-  }, []);
+  const loadDynamicForm = async () => {
+    try {
+      const res = await api.post("/getmasterLabelMas", {
+        moduletype: USER_MASTER_ID,
+      });
+      let config = {};
+      (res.data?.data || []).forEach((item) => {
+        config[String(item.label_name).trim()] = {
+          label: String(item.alias_label_name || item.label_name).trim(),
+        };
+      });
+      setFieldConfig(config);
+    } catch (err) {
+      console.error(err);
+    }
+  };
+  loadDynamicForm();
+}, []);
 
   const decode = (val) => {
     try {
@@ -85,25 +94,24 @@ function UserLog() {
 
   const fetchUserTypes = async () => {
     try {
-      const res = await api.post("/getUsertypeList");
-      setUserTypeList(res.data.userRes || []);
-    }
-    catch (err) {
-      console.log("fetch user type Err", err)
+      const res = await api.post("/getUserTypeMas");
+      setUserTypeList(res.data.data || []);
+    } catch (err) {
+      console.log("fetch user type Err", err);
     }
   };
 
-   useEffect(() => {
-        const token = localStorage.getItem("session-token");
-        if (token) {
-            try {
-                let decoded = jwtDecode(token);
-                setUserType(decoded.user_type);
-            } catch (err) {
-                console.log(err);
-            }
-        }
-    }, []);
+  useEffect(() => {
+    const token = localStorage.getItem("session-token");
+    if (token) {
+      try {
+        let decoded = jwtDecode(token);
+        setUserType(decoded.user_type);
+      } catch (err) {
+        console.log(err);
+      }
+    }
+  }, []);
 
   useEffect(() => {
     const now = dayjs();
@@ -129,9 +137,8 @@ function UserLog() {
     try {
       const res = await api.post("/getUserByType", { userType });
       setUserList(res.data.data || []);
-    }
-    catch (err) {
-      console.log("fetch userType err", err)
+    } catch (err) {
+      console.log("fetch userType err", err);
     }
   };
 
@@ -145,7 +152,7 @@ function UserLog() {
 
   const fetchTable = async () => {
     try {
-      setTableLoading(true)
+      setTableLoading(true);
       const res = await api.post("/getUserLog", {
         module: decodedParams.module,
         fromDt: decodedParams.fromDt,
@@ -160,11 +167,10 @@ function UserLog() {
           sl: i + 1,
         })),
       );
-    }
-    catch (err) {
-      console.log("fetch table Error", err)
-    }finally{
-      setTableLoading(false)
+    } catch (err) {
+      console.log("fetch table Error", err);
+    } finally {
+      setTableLoading(false);
     }
   };
 
@@ -191,7 +197,7 @@ function UserLog() {
 
   const handleLoad = () => {
     if (!filters.userType) {
-      toast.warning(`Select ${userLabel} Type`);
+      toast.warning(`Select ${userTypeLabel}`);
       return;
     }
 
@@ -208,7 +214,7 @@ function UserLog() {
   const columns = [
     {
       field: "name",
-      headerName: "Name",
+      headerName: nameLabel,
       width: 220,
       sortable: true,
       renderCell: ({ row }) => (
@@ -229,7 +235,12 @@ function UserLog() {
         </div>
       ),
     },
-    { field: "client_alias", headerName: `${userLabel} Type`, sortable: true, width: 150 },
+    {
+      field: "client_alias",
+      headerName: userTypeLabel,
+      sortable: true,
+      width: 150,
+    },
     { field: "module", headerName: "Module", sortable: true, width: 120 },
     {
       field: "log_type",
@@ -245,10 +256,10 @@ function UserLog() {
         return "-";
       },
     },
-    { field: "browser", headerName: "Browser", sortable: true, },
-    { field: "browser_ver", headerName: "Version", sortable: true, },
-    { field: "os", headerName: "OS", sortable: true, },
-    { field: "device", headerName: "Device", sortable: true, },
+    { field: "browser", headerName: "Browser", sortable: true },
+    { field: "browser_ver", headerName: "Version", sortable: true },
+    { field: "os", headerName: "OS", sortable: true },
+    { field: "device", headerName: "Device", sortable: true },
     {
       field: "date",
       headerName: "Date",
@@ -262,46 +273,45 @@ function UserLog() {
   const ExcelColumn = [
     {
       field: "name",
-      headerName: "Name"
+      headerName: nameLabel,
     },
     {
       field: "user_desig",
-      headerName: desigLabel
+      headerName: desigLabel,
     },
     {
       field: "client_alias",
-      headerName: `${userLabel} type`
+      headerName: userTypeLabel,
     },
     {
       field: "module",
-      headerName: "Module"
+      headerName: "Module",
     },
     {
       field: "log_type",
-      headerName: "Log Type"
+      headerName: "Log Type",
     },
     {
       field: "browser",
-      headerName: "Browser"
+      headerName: "Browser",
     },
     {
       field: "browser_ver",
-      headerName: "Version"
+      headerName: "Version",
     },
     {
       field: "os",
-      headerName: "OS"
+      headerName: "OS",
     },
     {
       field: "device",
-      headerName: "Device"
+      headerName: "Device",
     },
     {
       field: "date",
       headerName: "Date",
-    }
-
-  ]
+    },
+  ];
 
   const handleDownloadExcel = () => {
     try {
@@ -311,31 +321,38 @@ function UserLog() {
 
       let excelData = tableData.map((val) => ({
         ...val,
-        name: val.first_name || val.last_name
-          ? `${val.first_name || ''} ${val.last_name || ''}`.trim()
-          : '-',
-        user_desig: val.user_desig || '-',
-        client_alias: val.client_alias || '-',
-        module: val.module || '-',
-        log_type: val.log_type || '-',
-        browser: val.browser || '-',
-        browser_ver: val.browser_ver || '-',
-        os: val.os || '-',
-        device: val.device || '-',
-        date: val.date && dayjs(val.date).isValid()
-          ? dayjs(val.date).format(`DD-MMM-YYYY\nHH:mm:ss`)
-          : '-'
+        name:
+          val.first_name || val.last_name
+            ? `${val.first_name || ""} ${val.last_name || ""}`.trim()
+            : "-",
+        user_desig: val.user_desig || "-",
+        client_alias: val.client_alias || "-",
+        module: val.module || "-",
+        log_type: val.log_type || "-",
+        browser: val.browser || "-",
+        browser_ver: val.browser_ver || "-",
+        os: val.os || "-",
+        device: val.device || "-",
+        date:
+          val.date && dayjs(val.date).isValid()
+            ? dayjs(val.date).format(`DD-MMM-YYYY\nHH:mm:ss`)
+            : "-",
       }));
 
-      let filteredusrName = userTypeList.filter((val) => Number(val.id) == Number(filters.userType));
+      let filteredusrName = userTypeList.filter(
+        (val) => Number(val.id) == Number(filters.userType),
+      );
       console.log("filtered user types", filteredusrName);
-      let UserTypeName = filters.userType === 2 ? "Super Admin" : filteredusrName[0]?.client_alias;
-      let dynamicTitle3 = `User Type -${UserTypeName}`;
+      let UserTypeName =
+        filters.userType === 2
+          ? "Super Admin"
+          : filteredusrName[0]?.client_alias;
+      let dynamicTitle3 = `${userTypeLabel} - ${UserTypeName}`;
 
       const moduleLabelMap = {
-        "0": "Log In",
-        "2": "App Log In",
-        "3": "App Sync",
+        0: "Log In",
+        2: "App Log In",
+        3: "App Sync",
       };
 
       let dynamicTitle2 =
@@ -343,15 +360,26 @@ function UserLog() {
           ? `Module - ${moduleLabelMap[filters.module] || "-"}`
           : false;
 
-      let dynamicTitle4 = `Date-${dayjs(filters.fromDt).format('DD MMM YYYY')} to ${dayjs(filters.toDt).format('DD MMM YYYY')}`
+      let dynamicTitle4 = `Date-${dayjs(filters.fromDt).format("DD MMM YYYY")} to ${dayjs(filters.toDt).format("DD MMM YYYY")}`;
 
-      DownloadNoCell(excelData, safeColumns, 'User Logs', setProgress, toast, 'User_Logs', { titleRow2: dynamicTitle2, titleRow3: dynamicTitle3, titleRow4: dynamicTitle4 });
-
+      DownloadNoCell(
+        excelData,
+        safeColumns,
+        "User Logs",
+        setProgress,
+        toast,
+        "User_Logs",
+        {
+          titleRow2: dynamicTitle2,
+          titleRow3: dynamicTitle3,
+          titleRow4: dynamicTitle4,
+        },
+      );
     } catch (err) {
       console.log("Export excel Error", err);
     }
   };
-  console.log("User list", userTypeList)
+  console.log("User list", userTypeList);
 
   return (
     <Layout
@@ -423,10 +451,10 @@ function UserLog() {
 
           <Grid size={{ xs: 12, md: 2, lg: 2 }}>
             <FormControl fullWidth size="small">
-              <InputLabel>{userLabel} Type</InputLabel>
+              <InputLabel>{userTypeLabel}</InputLabel>
               <Select
                 value={filters.userType}
-                label={`${userLabel} Type`}
+                label={userTypeLabel}
                 MenuProps={{ PaperProps: { style: { maxHeight: 200 } } }}
                 onChange={(e) => handleChange("userType", e.target.value)}
               >
@@ -434,7 +462,9 @@ function UserLog() {
                 <MenuItem value={0}>All</MenuItem>
 
                 {/* SUPER ADMIN (Manual like PHP) */}
-                {Number(userType)===2 && <MenuItem value={2}>Super Admin</MenuItem>}
+                {Number(userType) === 2 && (
+                  <MenuItem value={2}>Super Admin</MenuItem>
+                )}
 
                 {/* OTHER USER TYPES */}
                 {userTypeList
@@ -474,14 +504,24 @@ function UserLog() {
           </Grid>
 
           <Grid size={{ xs: 12, md: 1, lg: 1 }}>
-            <Button fullWidth variant="contained" onClick={() => handleDownloadExcel()} color="warning">
+            <Button
+              fullWidth
+              variant="contained"
+              onClick={() => handleDownloadExcel()}
+              color="warning"
+            >
               Excel
             </Button>
           </Grid>
         </Grid>
 
         {/* TABLE */}
-        <DataTable data={tableData} columns={columns} title="User Log" loading={tableLoading}/>
+        <DataTable
+          data={tableData}
+          columns={columns}
+          title="User Log"
+          loading={tableLoading}
+        />
       </Box>
     </Layout>
   );

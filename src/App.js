@@ -87,7 +87,7 @@ import DiseaseMas from "./Masters/AccountProfile/Diseasemas";
 import SocialType from "./Masters/AccountProfile/Socialtype";
 import MarketingInput from "./Masters/main/city/MarketingInput";
 import PharmacyType from "./Masters/main/city/PharmacyType.jsx";
-import Marketingtool from "./Masters/main/city/MarketingTool.jsx"
+import Marketingtool from "./Masters/main/city/MarketingTool.jsx";
 import UploadNewMrt from "./view/UploadDetailingMRT/uploadNewMRT.js";
 import AddNewDetailingMRT from "./view/UploadDetailingMRT/AddNewDetailingMRT.js";
 import AddProduct from "./Masters/main/product/AddProduct";
@@ -109,6 +109,9 @@ import AddNewDetailing from "./view/detailing/AddNewDetailing";
 import DocCategory from "./view/detailing/DocCategory";
 import DocSubCat from "./view/detailing/DocSubCat";
 import EDetailing from "./view/detailing/EDetailing.jsx";
+import LeaveEntitlement from "./view/leaves/LeaveEntitlement.jsx";
+import Holidays from "./view/leaves/Holidays";
+import LeaveApplication from "./view/leaves/LeaveApplication";
 
 function App() {
   const relatedRoutes = {
@@ -117,12 +120,12 @@ function App() {
       "reports/primary_sale_report",
       "/reports/email_process_data",
     ],
-    "masters/prodview": ["masters/prodview","/masters/prod_mas"],
+    "masters/prodview": ["masters/prodview", "/masters/prod_mas"],
     "Users/users_list": ["users/adminUserNew"],
     "customers/AllDoctors": ["customers/editDoctor"],
     upload_closing: ["upload_closing/index"],
-    "detailing/add_det_mrt":["detailing/add_new_detailing_mrt"],
-    "detailing/add_det":["detailing/add_new_detailing"]
+    "detailing/add_det_mrt": ["detailing/add_new_detailing_mrt"],
+    "detailing/add_det": ["detailing/add_new_detailing"],
   };
 
   const getBasePath = (url) => {
@@ -159,14 +162,17 @@ function App() {
       "/detailing/doc_category",
       "/detailing/doc_sub_category",
       "/detailing/edetailing",
+      "/leaves/leaveApplication",
     ];
     const currentPath = location.pathname;
 
     const isAllowed = !token
       ? false
       : currentPath.startsWith("/Auth/forgot_paswd/") ||
-        allowList.some((allowedPath) =>
-          currentPath === allowedPath || currentPath.startsWith(allowedPath + "/")
+        allowList.some(
+          (allowedPath) =>
+            currentPath === allowedPath ||
+            currentPath.startsWith(allowedPath + "/"),
         ) ||
         menuUrls.some((url) => {
           if (!url || url === "#") return false;
@@ -232,10 +238,10 @@ function App() {
       {/* <SnackbarProvider maxSnack={3}> */}
       <BrowserRouter>
         <Routes>
-           <Route
-              path="/Auth/forgot_paswd/:resetToken"
-              element={<ForgotPassword />}
-           />
+          <Route
+            path="/Auth/forgot_paswd/:resetToken"
+            element={<ForgotPassword />}
+          />
           <Route element={<ProtectedRoute />}>
             <Route path="/:token" element={<TokenHandler />} />
             {/* <Route path="/" element={<Dashboard />} /> */}
@@ -257,7 +263,7 @@ function App() {
             <Route path="/masters/dept/:id?" element={<Department />} />
             <Route path="/masters/designation/:id?" element={<Designation />} />
             <Route path="/masters/city_mas/:id?" element={<City />} />
-           <Route path="/masters/prod_mas/:id?" element={<AddProduct />} />
+            <Route path="/masters/prod_mas/:id?" element={<AddProduct />} />
             <Route path="/masters/prodview" element={<ViewProduct />} />
             <Route path="/masters/stockist/:id?" element={<Stockist />} />
             <Route
@@ -268,10 +274,7 @@ function App() {
               path="/masters/pharmacyType/:id?"
               element={<PharmacyType />}
             />
-            <Route
-              path="/masters/marketing/:id?"
-              element={<Marketingtool />}
-            />
+            <Route path="/masters/marketing/:id?" element={<Marketingtool />} />
             {/* Admin Panel master routes */}
             <Route
               path="/masters/repTabs/:userId?/:cusId?"
@@ -432,15 +435,36 @@ function App() {
               path="/reports/email_process_data"
               element={<EmailProcessData />}
             />
-             <Route path="/change_password"  element={<ChangePassword />}  />
-             <Route path="/masters/hospital/:editHospId?" element={<Hospital />} />
-             <Route path="/masters/objective/:editObjId?" element={<Objective />} />
-             <Route path="/masters/sampleType/:editSampleId?" element={<SampleType />} />
-             <Route path="/masters/event/:editEventId?" element={<Event />} />
-             <Route path="/masters/potential/:editPotId?"  element={<Potentialityclass />}   />
-             <Route path="/masters/loyalty/:editloyaltyId?" element={<LoyaltyType />}      />
-             <Route path="/masters/practiceType/:editpracticeId?" element={<PracticeType />} />
-             <Route path="/masters/adoptionStyle/:editAdoptionId?" element={<AdoptionStyle />}          />
+            <Route path="/change_password" element={<ChangePassword />} />
+            <Route
+              path="/masters/hospital/:editHospId?"
+              element={<Hospital />}
+            />
+            <Route
+              path="/masters/objective/:editObjId?"
+              element={<Objective />}
+            />
+            <Route
+              path="/masters/sampleType/:editSampleId?"
+              element={<SampleType />}
+            />
+            <Route path="/masters/event/:editEventId?" element={<Event />} />
+            <Route
+              path="/masters/potential/:editPotId?"
+              element={<Potentialityclass />}
+            />
+            <Route
+              path="/masters/loyalty/:editloyaltyId?"
+              element={<LoyaltyType />}
+            />
+            <Route
+              path="/masters/practiceType/:editpracticeId?"
+              element={<PracticeType />}
+            />
+            <Route
+              path="/masters/adoptionStyle/:editAdoptionId?"
+              element={<AdoptionStyle />}
+            />
             <Route
               path="/reports/primary_sale_report/:decMonth?/:decStkId?/:decValue?"
               element={<PrimarySalesTransact />}
@@ -465,27 +489,81 @@ function App() {
               element={<SampleType />}
             />
             <Route path="/masters/event/:editEventId?" element={<Event />} />
-            <Route path="/masters/principle_supplier/:editid?" element={<PrincipleSupplier />}      />
-            <Route path="/masters/mapevent/:userId?"  element={<EventMap />}      />
-            <Route path="masters/sampleMap/:userId?"  element={<SampleMap />}     />
-            <Route path="masters/objectiveMap/:userId?" element={<ObjectiveMap />}  />
-            <Route path="/Masters/expdatype/:editId?"  element={<ExpenseDAType />} />
-            <Route path="/masters/mer/:editMerId?"  element={<PromotionalOffers />}   />
-            <Route path="/masters/prod_range/:id?"  element={<ProductRange />} />
-            <Route path="/masters/disease/:editDiseaseId?"  element={<DiseaseMas />}  />
-            <Route path="/masters/social/:editSocialId?"  element={<SocialType />}  />
-            <Route path="/masters/perceptionLadder/:editPlId?"  element={<PerceptionLadder />}     />
-            <Route path="/masters/camp/:id?" element={<Campaign />}  />
-            <Route path="/masters/pos/:editPosId?"    element={<PosMaterial />} />
-            <Route path="/masters/compitator/:editCompId?" element={<CompitatorBrands />}  />
-            <Route path="/masters/speciality/:editCusId?"  element={<CustomerType />}      />
-            <Route path='/detailing/add_det_mrt' element={<UploadNewMrt />}   />
-            <Route path="/detailing/add_new_detailing_mrt/:editId?" element={<AddNewDetailingMRT />}   />
-            <Route path="/detailing/add_det/:typeId?" element={<UploadDetailing />} />
-            <Route path="/detailing/add_new_detailing/:editId?/:popup?" element={<AddNewDetailingMRT />} />
-            <Route path="/detailing/doc_category/:id?" element={<DocCategory />} />
-            <Route path="/detailing/doc_sub_category/:id?" element={<DocSubCat />} />
-            <Route path="/detailing/edetailing/:bu?/:userType?" element={<EDetailing />} />
+            <Route
+              path="/masters/principle_supplier/:editid?"
+              element={<PrincipleSupplier />}
+            />
+            <Route path="/masters/mapevent/:userId?" element={<EventMap />} />
+            <Route path="masters/sampleMap/:userId?" element={<SampleMap />} />
+            <Route
+              path="masters/objectiveMap/:userId?"
+              element={<ObjectiveMap />}
+            />
+            <Route
+              path="/Masters/expdatype/:editId?"
+              element={<ExpenseDAType />}
+            />
+            <Route
+              path="/masters/mer/:editMerId?"
+              element={<PromotionalOffers />}
+            />
+            <Route path="/masters/prod_range/:id?" element={<ProductRange />} />
+            <Route
+              path="/masters/disease/:editDiseaseId?"
+              element={<DiseaseMas />}
+            />
+            <Route
+              path="/masters/social/:editSocialId?"
+              element={<SocialType />}
+            />
+            <Route
+              path="/masters/perceptionLadder/:editPlId?"
+              element={<PerceptionLadder />}
+            />
+            <Route path="/masters/camp/:id?" element={<Campaign />} />
+            <Route path="/masters/pos/:editPosId?" element={<PosMaterial />} />
+            <Route
+              path="/masters/compitator/:editCompId?"
+              element={<CompitatorBrands />}
+            />
+            <Route
+              path="/masters/speciality/:editCusId?"
+              element={<CustomerType />}
+            />
+            <Route path="/detailing/add_det_mrt" element={<UploadNewMrt />} />
+            <Route
+              path="/detailing/add_new_detailing_mrt/:editId?"
+              element={<AddNewDetailingMRT />}
+            />
+            <Route
+              path="/detailing/add_det/:typeId?"
+              element={<UploadDetailing />}
+            />
+            <Route
+              path="/detailing/add_new_detailing/:editId?/:popup?"
+              element={<AddNewDetailingMRT />}
+            />
+            <Route
+              path="/detailing/doc_category/:id?"
+              element={<DocCategory />}
+            />
+            <Route
+              path="/detailing/doc_sub_category/:id?"
+              element={<DocSubCat />}
+            />
+            <Route
+              path="/detailing/edetailing/:bu?/:userType?"
+              element={<EDetailing />}
+            />
+            <Route
+              path="/leaves/leaveEntitlement"
+              element={<LeaveEntitlement />}
+            />
+            <Route path="/leaves/holidays/:id?" element={<Holidays />} />
+            <Route
+              path="/leaves/leaveApplication"
+              element={<LeaveApplication />}
+            />
             <Route path="*" element={<Navigate to="/dashboard" replace />} />
           </Route>
 
