@@ -26,7 +26,6 @@ import dayjs from "dayjs";
 import { FaThumbsUp, FaThumbsDown } from "react-icons/fa";
 import { jwtDecode } from "jwt-decode";
 import ConfirmationDialog from "../utils/confirmDialog";
-import { getMasterPanel } from "../services/masterPanelService";
 import usePageTitle from "../services/usePageTitle";
 
 // master_label_mas.master_id for "Users"
@@ -325,8 +324,6 @@ function AddUser() {
   // Coaching fields are hidden for user types 9 and 11
   const showCoaching = !COACHING_HIDDEN_TYPES.includes(Number(selectedType));
 
-  const [masterPanel, setMasterPanel] = useState({});
-
   // ── dynamic field config from master_label_mas (master_id = 1) ──
   //    fieldConfig["First Name"] = { label, show, required }
   const [fieldConfig, setFieldConfig] = useState({});
@@ -339,30 +336,16 @@ function AddUser() {
   const req = (key) => !!fieldConfig[key]?.show && !!fieldConfig[key]?.required;
 
   // labels derived from masterPanel + master_label_mas alias, with fallbacks
-  const userLabel = masterPanel["USER"] || "Users";
-  const userTypeLabel = lbl("User Type", `${userLabel} Type`);
-  const departmentLabel = lbl(
-    "Department",
-    masterPanel["DEPT"] || "Department",
-  );
-  const zonelabel = lbl("Zone", masterPanel["ZONE"] || "Zone");
-  const regLabel = lbl("Region", masterPanel["REGN"] || "Region");
-  const areaLabel = lbl("Area", masterPanel["AREA"] || "Area");
-  const territoryLabel = lbl("Territory", masterPanel["TERR"] || "Territory");
-  const desigLabel = lbl("Designation", masterPanel["DESI"] || "Designation");
-  const businessLabel = lbl(
-    "Business Unit",
-    masterPanel["BUNT"] || "Business Unit",
-  );
-  usePageTitle(`${userLabel} Master`);
-
-  useEffect(() => {
-    const loadMasterPanel = async () => {
-      const data = await getMasterPanel();
-      setMasterPanel(data);
-    };
-    loadMasterPanel();
-  }, []);
+ const userLabel = "Users"; // no "Users" module row in getmasterLabelMas
+const userTypeLabel = lbl("User Type", "User Type");
+const departmentLabel = lbl("Department", "Department");
+const zonelabel = lbl("Zone", "Zone");
+const regLabel = lbl("Region", "Region");
+const areaLabel = lbl("Area", "Area");
+const territoryLabel = lbl("Territory", "Territory");
+const desigLabel = lbl("Designation", "Designation");
+const businessLabel = lbl("Business Unit", "Business Unit");
+usePageTitle(`${userLabel} Master`);
 
   // ---------------- DYNAMIC FORM ----------------
   useEffect(() => {
@@ -1078,12 +1061,12 @@ function AddUser() {
     }
 
     // HCP / POS Call Rate: only for user types 8, 9, 10
-      if (req("HCP Call Rate") && empty(hcpRate))
-        temp.hcpRate = `${lbl("HCP Call Rate", "HCP Call Rate")} is required`;
-      if (req("POS Call Rate") && empty(posRate))
-        temp.posRate = `${lbl("POS Call Rate", "POS Call Rate")} is required`;
+    if (req("HCP Call Rate") && empty(hcpRate))
+      temp.hcpRate = `${lbl("HCP Call Rate", "HCP Call Rate")} is required`;
+    if (req("POS Call Rate") && empty(posRate))
+      temp.posRate = `${lbl("POS Call Rate", "POS Call Rate")} is required`;
 
-      // Coaching Target: hidden for user types 9 and 11, so not validated there
+    // Coaching Target: hidden for user types 9 and 11, so not validated there
     if (showCoaching && req("Coaching Target") && empty(coachingTgt))
       temp.coachingTgt = `${lbl("Coaching Target", "Coaching Target")} is required`;
 
@@ -1333,12 +1316,12 @@ function AddUser() {
 
       // PHP-backed fields — keys are the Excel table_column_name values.
       // Submission Rules fields apply only to user type >= 6, so send 0 otherwise.
-      formData.append("rule_plan_reshed",  planResched || 0);
-      formData.append("rule_call_obj_type",  callObjType || 0);
-      formData.append("rule_call_obj",  callObj || 0);
-      formData.append("rule_plan_camp",  planCamp || 0);
-      formData.append("rule_plan_va",planVa || 0);
-      formData.append("rule_inv_amt",  eventInvAmt || 0);
+      formData.append("rule_plan_reshed", planResched || 0);
+      formData.append("rule_call_obj_type", callObjType || 0);
+      formData.append("rule_call_obj", callObj || 0);
+      formData.append("rule_plan_camp", planCamp || 0);
+      formData.append("rule_plan_va", planVa || 0);
+      formData.append("rule_inv_amt", eventInvAmt || 0);
       formData.append("rule_roi_amt", eventRoiAmt || 0);
       formData.append("rule_photo_type", photoMedia || 0);
       formData.append("rule_add_account", accountCreation || 0);
@@ -1346,21 +1329,14 @@ function AddUser() {
       formData.append("exp_call_cnt", expCallCnt || 0);
       formData.append("bu_stat", teamRule || 0);
       // Coaching Submission rules (user type >= 6, not for 9 / 11)
-      formData.append(
-        "rule_coaching",
-        showCoaching ? coachSubCutoff : 0,
-      );
+      formData.append("rule_coaching", showCoaching ? coachSubCutoff : 0);
       formData.append(
         "rule_coaching_weekend",
         showCoaching && showCoachWeekend ? coachWeekend : "",
       );
       formData.append(
         "rule_coaching_lag",
-        showCoaching && showCoachRsDay
-          ? coachRsDay
-            ? coachRsDay
-            : 0
-          : 0,
+        showCoaching && showCoachRsDay ? (coachRsDay ? coachRsDay : 0) : 0,
       );
       // Expense rules (Excel columns exp_rule_id / exp_rule_day / exp_rule_lag / exp_rule_dt)
       formData.append("exp_rule_id", expSubCutoff);
@@ -1973,16 +1949,16 @@ function AddUser() {
   const errText = { color: "#d32f2f", fontSize: "9px", ml: 1 };
 
   // Free-text fields: letters, digits, space and only _ - /
-const SAFE_TEXT_REGEX = /^[a-zA-Z0-9\s_\-/]*$/;
+  const SAFE_TEXT_REGEX = /^[a-zA-Z0-9\s_\-/]*$/;
 
-const safeTextChange =
-  (setter, { trimStart = true } = {}) =>
-  (e) => {
-    let val = e.target.value;
-    if (trimStart) val = val.replace(/^\s+/, "");
-    if (!SAFE_TEXT_REGEX.test(val)) return; // ignore disallowed characters
-    setter(val);
-  };
+  const safeTextChange =
+    (setter, { trimStart = true } = {}) =>
+    (e) => {
+      let val = e.target.value;
+      if (trimStart) val = val.replace(/^\s+/, "");
+      if (!SAFE_TEXT_REGEX.test(val)) return; // ignore disallowed characters
+      setter(val);
+    };
 
   // numeric-only (optional single decimal) input handler for rate / target fields
   const numericChange = (setter) => (e) => {
@@ -2507,141 +2483,113 @@ const safeTextChange =
                 </Grid>
               )}
 
-              {/* Reporting To Type */}
-              {show("Reporting To Type") && (
-                <Grid size={{ xs: 12, sm: 6 }}>
-                  <CommonAppSelect
-                    label={lbl("Reporting To Type", "Report To Type")}
-                    value={selectedReportType}
-                    onChange={(e) => setSelectedReportType(e.target.value)}
-                    options={reportToTypeOptions}
-                    disabled={!selectedType}
-                    valueKey="id"
-                    labelKey="client_alias"
-                    error={Boolean(errors.reportType)}
-                    required={req("Reporting To Type")}
-                  />
-                  {errors.reportType && (
-                    <Typography sx={errText}>{errors.reportType}</Typography>
-                  )}
-                </Grid>
-              )}
-
-              {/* Reporting To */}
-              {show("Reporting To") && (
-                <Grid size={{ xs: 12, sm: 6 }}>
-                  <CommonAppSelect
-                    label={lbl("Reporting To", "Reporting To")}
-                    value={selectedReportTo}
-                    onChange={(e) => setSelectedReportTo(e.target.value)}
-                    options={reportToUsers}
-                    valueKey="id"
-                    labelKey="full_name"
-                    disabled={!selectedReportType}
-                    required={req("Reporting To")}
-                    error={Boolean(errors.reportTo)}
-                  />
-                  {errors.reportTo && (
-                    <Typography sx={errText}>{errors.reportTo}</Typography>
-                  )}
-                </Grid>
-              )}
-
-              {/* Direct Manager To Type */}
-              {show("Direct Manager To Type") && (
-                <Grid size={{ xs: 12, sm: 6 }}>
-                  <CommonAppSelect
-                    label={lbl(
-                      "Direct Manager To Type",
-                      "Direct Manager To Type",
+              {/* Reporting To Type + Reporting To */}
+              {(show("Reporting To Type") || show("Reporting To")) && (
+                <Grid size={12}>
+                  <Box
+                    sx={{ display: "flex", gap: 2, alignItems: "flex-start" }}
+                  >
+                    {show("Reporting To Type") && (
+                      <Box sx={{ flex: 1, minWidth: 0 }}>
+                        <CommonAppSelect
+                          label={lbl("Reporting To Type", "Report To Type")}
+                          value={selectedReportType}
+                          onChange={(e) =>
+                            setSelectedReportType(e.target.value)
+                          }
+                          options={reportToTypeOptions}
+                          disabled={!selectedType}
+                          valueKey="id"
+                          labelKey="client_alias"
+                          error={Boolean(errors.reportType)}
+                          required={req("Reporting To Type")}
+                        />
+                        {errors.reportType && (
+                          <Typography sx={errText}>
+                            {errors.reportType}
+                          </Typography>
+                        )}
+                      </Box>
                     )}
-                    value={drMgrType}
-                    onChange={(e) => {
-                      setDrMgrType(e.target.value);
-                      setDrMgrId("");
-                      setDrMgrUsers([]);
-                    }}
-                    options={reportToTypeOptions}
-                    disabled={!selectedType}
-                    valueKey="id"
-                    labelKey="client_alias"
-                    error={Boolean(errors.drMgrType)}
-                    required={req("Direct Manager To Type")}
-                  />
-                  {errors.drMgrType && (
-                    <Typography sx={errText}>{errors.drMgrType}</Typography>
-                  )}
+
+                    {show("Reporting To") && (
+                      <Box sx={{ flex: 1, minWidth: 0 }}>
+                        <CommonAppSelect
+                          label={lbl("Reporting To", "Reporting To")}
+                          value={selectedReportTo}
+                          onChange={(e) => setSelectedReportTo(e.target.value)}
+                          options={reportToUsers}
+                          valueKey="id"
+                          labelKey="full_name"
+                          disabled={!selectedReportType}
+                          required={req("Reporting To")}
+                          error={Boolean(errors.reportTo)}
+                        />
+                        {errors.reportTo && (
+                          <Typography sx={errText}>
+                            {errors.reportTo}
+                          </Typography>
+                        )}
+                      </Box>
+                    )}
+                  </Box>
                 </Grid>
               )}
 
-              {/* Direct Manager To */}
-              {show("Direct Manager To") && (
-                <Grid size={{ xs: 12, sm: 6 }}>
-                  <CommonAppSelect
-                    label={lbl("Direct Manager To", "Direct Manager To")}
-                    value={drMgrId}
-                    onChange={(e) => setDrMgrId(e.target.value)}
-                    options={drMgrUsers}
-                    valueKey="id"
-                    labelKey="full_name"
-                    disabled={!drMgrType}
-                    required={req("Direct Manager To")}
-                    error={Boolean(errors.drMgrId)}
-                  />
-                  {errors.drMgrId && (
-                    <Typography sx={errText}>{errors.drMgrId}</Typography>
-                  )}
-                </Grid>
-              )}
+              {/* Direct Manager To Type + Direct Manager To */}
+              {(show("Direct Manager To Type") ||
+                show("Direct Manager To")) && (
+                <Grid size={12}>
+                  <Box
+                    sx={{ display: "flex", gap: 2, alignItems: "flex-start" }}
+                  >
+                    {show("Direct Manager To Type") && (
+                      <Box sx={{ flex: 1, minWidth: 0 }}>
+                        <CommonAppSelect
+                          label={lbl(
+                            "Direct Manager To Type",
+                            "Direct Manager To Type",
+                          )}
+                          value={drMgrType}
+                          onChange={(e) => {
+                            setDrMgrType(e.target.value);
+                            setDrMgrId("");
+                            setDrMgrUsers([]);
+                          }}
+                          options={reportToTypeOptions}
+                          disabled={!selectedType}
+                          valueKey="id"
+                          labelKey="client_alias"
+                          error={Boolean(errors.drMgrType)}
+                          required={req("Direct Manager To Type")}
+                        />
+                        {errors.drMgrType && (
+                          <Typography sx={errText}>
+                            {errors.drMgrType}
+                          </Typography>
+                        )}
+                      </Box>
+                    )}
 
-              {/* HCP Call Rate (user types 8, 9, 10 only) */}
-              {show("HCP Call Rate") && (
-                <Grid size={{ xs: 12, sm: 6 }}>
-                  <TextField
-                    label={lbl("HCP Call Rate", "HCP Call Rate")}
-                    fullWidth
-                    size="small"
-                    value={hcpRate}
-                    onChange={numericChange(setHcpRate)}
-                    error={Boolean(errors.hcpRate)}
-                    helperText={errors.hcpRate}
-                    inputProps={{ inputMode: "decimal" }}
-                    required={req("HCP Call Rate")}
-                  />
-                </Grid>
-              )}
-
-              {/* POS Call Rate (user types 8, 9, 10 only) */}
-              {show("POS Call Rate") && (
-                <Grid size={{ xs: 12, sm: 6 }}>
-                  <TextField
-                    label={lbl("POS Call Rate", "POS Call Rate")}
-                    fullWidth
-                    size="small"
-                    value={posRate}
-                    onChange={numericChange(setPosRate)}
-                    error={Boolean(errors.posRate)}
-                    helperText={errors.posRate}
-                    inputProps={{ inputMode: "decimal" }}
-                    required={req("POS Call Rate")}
-                  />
-                </Grid>
-              )}
-
-              {/* Coaching Target (hidden for user types 9 and 11) */}
-              {showCoaching && show("Coaching Target") && (
-                <Grid size={{ xs: 12, sm: 6 }}>
-                  <TextField
-                    label={lbl("Coaching Target", "Coaching Target")}
-                    fullWidth
-                    size="small"
-                    value={coachingTgt}
-                    onChange={numericChange(setCoachingTgt)}
-                    error={Boolean(errors.coachingTgt)}
-                    helperText={errors.coachingTgt}
-                    inputProps={{ inputMode: "decimal" }}
-                    required={req("Coaching Target")}
-                  />
+                    {show("Direct Manager To") && (
+                      <Box sx={{ flex: 1, minWidth: 0 }}>
+                        <CommonAppSelect
+                          label={lbl("Direct Manager To", "Direct Manager To")}
+                          value={drMgrId}
+                          onChange={(e) => setDrMgrId(e.target.value)}
+                          options={drMgrUsers}
+                          valueKey="id"
+                          labelKey="full_name"
+                          disabled={!drMgrType}
+                          required={req("Direct Manager To")}
+                          error={Boolean(errors.drMgrId)}
+                        />
+                        {errors.drMgrId && (
+                          <Typography sx={errText}>{errors.drMgrId}</Typography>
+                        )}
+                      </Box>
+                    )}
+                  </Box>
                 </Grid>
               )}
             </Grid>
@@ -3089,7 +3037,7 @@ const safeTextChange =
                           fullWidth
                           size="small"
                           value={deactivateRemarks}
-                         onChange={safeTextChange(setDeactivateRemarks)}
+                          onChange={safeTextChange(setDeactivateRemarks)}
                           error={Boolean(errors.deactivateRemarks)}
                           helperText={errors.deactivateRemarks}
                           placeholder={`Enter ${lbl("Remarks", "Remarks")} on Deactivation`}
@@ -3417,53 +3365,52 @@ const safeTextChange =
               )}
 
               {/* Coaching Submission Cutoff — PHP: rule_coaching (user type >= 6, not 9 / 11) */}
-              {showCoaching &&
-                show("Coaching Submission Cutoff") && (
-                  <Grid size={{ xs: 12, sm: 6 }}>
-                    <CommonAppSelect
-                      label={lbl(
-                        "Coaching Submission Cutoff",
-                        "Coaching Submission Cutoff",
-                      )}
-                      value={coachSubCutoff}
-                      onChange={(e) => {
-                        const val = e.target.value;
-                        setCoachSubCutoff(val);
+              {showCoaching && show("Coaching Submission Cutoff") && (
+                <Grid size={{ xs: 12, sm: 6 }}>
+                  <CommonAppSelect
+                    label={lbl(
+                      "Coaching Submission Cutoff",
+                      "Coaching Submission Cutoff",
+                    )}
+                    value={coachSubCutoff}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setCoachSubCutoff(val);
 
-                        if (val === COACH_WEEKEND_VALUE) {
-                          // default to the first weekday, as the PHP select does
-                          if (!coachWeekend && weekDays.length > 0) {
-                            setCoachWeekend(String(weekDays[0].id));
-                          }
-                        } else {
-                          setCoachWeekend("");
+                      if (val === COACH_WEEKEND_VALUE) {
+                        // default to the first weekday, as the PHP select does
+                        if (!coachWeekend && weekDays.length > 0) {
+                          setCoachWeekend(String(weekDays[0].id));
                         }
+                      } else {
+                        setCoachWeekend("");
+                      }
 
-                        if (val === COACH_LAG_VALUE) {
-                          // Restore the original lag day if this field started with the
-                          // lag option, otherwise this is a new selection → default to 1
-                          const restoreValue =
-                            originalData &&
-                            String(originalData.coachSubCutoff) ===
-                              COACH_LAG_VALUE &&
-                            originalData.coachRsDay
-                              ? originalData.coachRsDay
-                              : 1;
-                          setCoachRsDay(restoreValue);
-                        } else {
-                          setCoachRsDay("");
-                        }
-                      }}
-                      options={COACH_CUTOFF_OPTIONS}
-                      valueKey="id"
-                      labelKey="name"
-                      required={req("Coaching Submission Cutoff")}
-                    />
-                  </Grid>
-                )}
+                      if (val === COACH_LAG_VALUE) {
+                        // Restore the original lag day if this field started with the
+                        // lag option, otherwise this is a new selection → default to 1
+                        const restoreValue =
+                          originalData &&
+                          String(originalData.coachSubCutoff) ===
+                            COACH_LAG_VALUE &&
+                          originalData.coachRsDay
+                            ? originalData.coachRsDay
+                            : 1;
+                        setCoachRsDay(restoreValue);
+                      } else {
+                        setCoachRsDay("");
+                      }
+                    }}
+                    options={COACH_CUTOFF_OPTIONS}
+                    valueKey="id"
+                    labelKey="name"
+                    required={req("Coaching Submission Cutoff")}
+                  />
+                </Grid>
+              )}
 
               {/* Weekend Day for Coaching Submission — PHP: rule_coaching_weekend */}
-              { showCoaching &&
+              {showCoaching &&
                 showCoachWeekend &&
                 show("Weekend Day for Coaching Submission") && (
                   <Grid size={{ xs: 12, sm: 6 }}>
@@ -3811,6 +3758,56 @@ const safeTextChange =
                     valueKey="id"
                     labelKey="visit_day"
                     required={req("Weekly Off")}
+                  />
+                </Grid>
+              )}
+              {/* HCP Call Rate (user types 8, 9, 10 only) */}
+              {show("HCP Call Rate") && (
+                <Grid size={{ xs: 12, sm: 6 }}>
+                  <TextField
+                    label={lbl("HCP Call Rate", "HCP Call Rate")}
+                    fullWidth
+                    size="small"
+                    value={hcpRate}
+                    onChange={numericChange(setHcpRate)}
+                    error={Boolean(errors.hcpRate)}
+                    helperText={errors.hcpRate}
+                    inputProps={{ inputMode: "decimal" }}
+                    required={req("HCP Call Rate")}
+                  />
+                </Grid>
+              )}
+
+              {/* POS Call Rate (user types 8, 9, 10 only) */}
+              {show("POS Call Rate") && (
+                <Grid size={{ xs: 12, sm: 6 }}>
+                  <TextField
+                    label={lbl("POS Call Rate", "POS Call Rate")}
+                    fullWidth
+                    size="small"
+                    value={posRate}
+                    onChange={numericChange(setPosRate)}
+                    error={Boolean(errors.posRate)}
+                    helperText={errors.posRate}
+                    inputProps={{ inputMode: "decimal" }}
+                    required={req("POS Call Rate")}
+                  />
+                </Grid>
+              )}
+
+              {/* Coaching Target (hidden for user types 9 and 11) */}
+              {showCoaching && show("Coaching Target") && (
+                <Grid size={{ xs: 12, sm: 6 }}>
+                  <TextField
+                    label={lbl("Coaching Target", "Coaching Target")}
+                    fullWidth
+                    size="small"
+                    value={coachingTgt}
+                    onChange={numericChange(setCoachingTgt)}
+                    error={Boolean(errors.coachingTgt)}
+                    helperText={errors.coachingTgt}
+                    inputProps={{ inputMode: "decimal" }}
+                    required={req("Coaching Target")}
                   />
                 </Grid>
               )}

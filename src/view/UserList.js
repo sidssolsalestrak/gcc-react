@@ -8,10 +8,12 @@ import {
   Select,
   MenuItem,
   Button,
-  Dialog, DialogContent, DialogActions,
+  Dialog,
+  DialogContent,
+  DialogActions,
   IconButton,
   Typography,
-  TextField
+  TextField,
 } from "@mui/material";
 import { useNavigate, useParams } from "react-router-dom";
 import api from "../services/api";
@@ -29,8 +31,7 @@ import { FaThumbsUp, FaThumbsDown } from "react-icons/fa";
 import { AdapterDayjs } from "@mui/x-date-pickers/AdapterDayjs";
 import { LocalizationProvider } from "@mui/x-date-pickers/LocalizationProvider";
 import { DatePicker } from "@mui/x-date-pickers/DatePicker";
-import { getMasterPanel } from "../services/masterPanelService";
-import { jwtDecode } from 'jwt-decode'
+import { jwtDecode } from "jwt-decode";
 import usePageTitle from "../services/usePageTitle";
 
 // master_label_mas.master_id for "Users"
@@ -48,20 +49,20 @@ function UserList() {
   const [regionList, setRegionList] = useState([]);
   const [areaList, setAreaList] = useState([]);
   const [terList, setTerList] = useState([]);
-  const [userDialog, setUserDialog] = useState(false)
+  const [userDialog, setUserDialog] = useState(false);
   const [previewImage, setPreviewImage] = useState(profile);
-  const [dialogData, setDialogData] = useState([])
-  const [dialogActiveStat, setDialogActiveStat] = useState(0)
+  const [dialogData, setDialogData] = useState([]);
+  const [dialogActiveStat, setDialogActiveStat] = useState(0);
   // Tracks the user's actual current status as fetched from the server —
   // kept separate from dialogActiveStat, which is just the Status select's
   // (user-changeable) value. Used to hide "Deactivate User" once the account
   // is already inactive, even if the select itself is showing "In Active".
-  const [currentAccStat, setCurrentAccStat] = useState(0)
+  const [currentAccStat, setCurrentAccStat] = useState(0);
   const [tableData, setTableData] = useState([]);
   const [progress, setProgress] = useState(null);
-  const [sesUserId, setSesUserId] = useState(null)
+  const [sesUserId, setSesUserId] = useState(null);
   const [tableLoading, setTableLoading] = useState(true);
-  const toast = useToast()
+  const toast = useToast();
   const [modifyLoading, setModifyLoading] = useState(false);
   const [filters, setFilters] = useState({
     userType: 0,
@@ -73,9 +74,8 @@ function UserList() {
     channel: 0,
   });
 
-  const [masterPanel, setMasterPanel] = useState({});
   const [accStat, setAccStat] = useState(null);
-  const [userType, setUserType] = useState(null)
+  const [userType, setUserType] = useState(null);
 
   // ── dynamic field config from master_label_mas (master_id = 1) ──
   //    fieldConfig["First Name"] = { label, show, required }
@@ -89,13 +89,14 @@ function UserList() {
   const req = (key) => !!fieldConfig[key]?.show && !!fieldConfig[key]?.required;
 
   // labels derived from masterPanel with fallbacks
-  const userLabel = masterPanel["USER"] || "Users";
-  const departmentLabel = masterPanel["DEPT"] || "Department";
-  const zonelabel = masterPanel["ZONE"] || "Zone";
-  const regLabel = masterPanel["REGN"] || "Region";
-  const areaLabel = masterPanel["AREA"] || "Area";
-  const territoryLabel = masterPanel["TERR"] || "Territory";
-  usePageTitle(`${userLabel} List`)
+  const businessLabel = lbl("Business Unit", "Business Unit");
+  const departmentLabel = lbl("Department", "Department");
+  const zonelabel = lbl("Zone", "Zone");
+  const regLabel = lbl("Region", "Region");
+  const areaLabel = lbl("Area", "Area");
+  const territoryLabel = lbl("Territory", "Territory");
+  const userLabel = "Users"; // no "Users" module row in getmasterLabelMas, so it stays fixed
+  usePageTitle(`${userLabel} List`);
 
   // ── Deactivation form state (controlled — mirrors AddUser.jsx) ──
   const [relievingDate, setRelievingDate] = useState("");
@@ -103,19 +104,13 @@ function UserList() {
   const [deactivateRemarks, setDeactivateRemarks] = useState("");
   const [deactivateErrors, setDeactivateErrors] = useState({});
 
-  useEffect(() => {
-    const loadMasterPanel = async () => {
-      const data = await getMasterPanel();
-      setMasterPanel(data);
-    };
-    loadMasterPanel();
-  }, []);
-
   // ---------------- DYNAMIC FORM ----------------
   useEffect(() => {
     const loadDynamicForm = async () => {
       try {
-        const res = await api.post("/getmasterLabelMas", { moduletype: USER_MASTER_ID });
+        const res = await api.post("/getmasterLabelMas", {
+          moduletype: USER_MASTER_ID,
+        });
         let config = {};
         (res.data?.data || []).forEach((item) => {
           config[String(item.label_name).trim()] = {
@@ -136,14 +131,14 @@ function UserList() {
     const token = localStorage.getItem("session-token");
     if (token) {
       try {
-        let decoded = jwtDecode(token)
-        setUserType(decoded.user_type)
-        setSesUserId(decoded.user_id)
+        let decoded = jwtDecode(token);
+        setUserType(decoded.user_type);
+        setSesUserId(decoded.user_id);
       } catch (err) {
-        console.log(err)
+        console.log(err);
       }
     }
-  }, [])
+  }, []);
 
   useEffect(() => {
     const resolveAccStat = async () => {
@@ -222,11 +217,10 @@ function UserList() {
 
   const fetchUserTypes = async () => {
     try {
-      const res = await api.post("/getUsertypeList");
-      setUserTypeList(res.data.userRes || []);
-    }
-    catch (err) {
-      console.log("fetchuser type err", err)
+      const res = await api.post("/getUserTypeMas");
+      setUserTypeList(res.data.data || []);
+    } catch (err) {
+      console.log("fetchuser type err", err);
     }
   };
 
@@ -234,9 +228,8 @@ function UserList() {
     try {
       const res = await api.post("/dept");
       setDeptList(res.data.data || []);
-    }
-    catch (err) {
-      console.log("fetch dept err", err)
+    } catch (err) {
+      console.log("fetch dept err", err);
     }
   };
 
@@ -244,9 +237,8 @@ function UserList() {
     try {
       const res = await api.post("/getZoneData");
       setZoneList(res.data.data || []);
-    }
-    catch (err) {
-      console.log("fetch zone lis err", err)
+    } catch (err) {
+      console.log("fetch zone lis err", err);
     }
   };
 
@@ -255,9 +247,8 @@ function UserList() {
     try {
       const res = await api.post("/getRegionData", { zoneId });
       setRegionList(res.data.data || []);
-    }
-    catch (err) {
-      console.log("fetch Region list err", err)
+    } catch (err) {
+      console.log("fetch Region list err", err);
     }
   };
 
@@ -265,9 +256,8 @@ function UserList() {
     try {
       const res = await api.post("/areaData", { reqionId: regionId });
       setAreaList(res.data.data || []);
-    }
-    catch (err) {
-      console.log("fetch areas err", err)
+    } catch (err) {
+      console.log("fetch areas err", err);
     }
   };
 
@@ -275,9 +265,8 @@ function UserList() {
     try {
       const res = await api.post("/getTerriTb", { area_id: areaId });
       setTerList(res.data.data || []);
-    }
-    catch (err) {
-      console.log("fetch territory Error", err)
+    } catch (err) {
+      console.log("fetch territory Error", err);
     }
   };
 
@@ -388,7 +377,7 @@ function UserList() {
 
   const fetchTable = async (payload) => {
     try {
-      setTableLoading(true)
+      setTableLoading(true);
       const res = await api.post("/userList", payload);
 
       setTableData(
@@ -397,13 +386,11 @@ function UserList() {
           sl: i + 1,
         })),
       );
-    }
-    catch (err) {
-      console.log("fetch userList Error", err)
+    } catch (err) {
+      console.log("fetch userList Error", err);
     } finally {
-      setTableLoading(false)
+      setTableLoading(false);
     }
-
   };
 
   // Re-fetch the table using the currently decoded route params (used after
@@ -443,89 +430,122 @@ function UserList() {
       sortable: true,
       renderCell: ({ value }) => <span className="sl-cell">{value}</span>,
     },
-    ...(show("First Name") ? [{
-      field: "name",
-      headerName: lbl("First Name", "Name"),
-      width: 200,
-      sortable: true,
-      renderCell: ({ row }) => {
-        const isAppActive = row.app_stat === 1;
+    ...(show("First Name")
+      ? [
+          {
+            field: "name",
+            headerName: lbl("First Name", "Name"),
+            width: 200,
+            sortable: true,
+            renderCell: ({ row }) => {
+              const isAppActive = row.app_stat === 1;
 
-        return (
-          <div style={{ display: "flex", flexDirection: "column" }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-              <FaMobileAlt color={isAppActive ? "green" : "red"} />
+              return (
+                <div style={{ display: "flex", flexDirection: "column" }}>
+                  <div
+                    style={{ display: "flex", alignItems: "center", gap: 6 }}
+                  >
+                    <FaMobileAlt color={isAppActive ? "green" : "red"} />
 
-              <span
-                style={{
-                  cursor: "pointer",
-                  color: "#1A1917",
-                  fontWeight: 500,
-                }}
-                onClick={() => handleUserClick(row)}
-              >
-                {row.full_name}
-              </span>
-            </div>
+                    <span
+                      style={{
+                        cursor: "pointer",
+                        color: "#1A1917",
+                        fontWeight: 500,
+                      }}
+                      onClick={() => handleUserClick(row)}
+                    >
+                      {row.full_name}
+                    </span>
+                  </div>
 
-            {show("Designation") && (
-              <span style={{ fontSize: 12, marginLeft: "10%" }}>
-                {row.user_desig}
-              </span>
-            )}
-          </div>
-        );
-      },
-    }] : []),
-    ...(show("Department") ? [{
-      field: "dept_name",
-      headerName: lbl("Department", departmentLabel),
-      sortable: true,
-      width: 70,
-    }] : []),
-    ...(show("Territory") ? [{
-      field: "ter_name",
-      headerName: `${lbl("Territory", territoryLabel)} Details`,
-      sortable: true,
-      width: 200,
-      truncateTooltip: true
-    }] : []),
-    ...(show("Reporting To") ? [{
-      field: "reporting",
-      headerName: lbl("Reporting To", "Reporting To"),
-      sortable: true,
-      truncateTooltip: true,
-      renderCell: ({ row }) =>
-        `${row.repto_fname || ""} ${row.repto_lname || ""}`,
-    }] : []),
-    ...(show("Email") ? [{
-      field: "email_id",
-      headerName: lbl("Email", "Email ID"),
-      width: 100,
-      sortable: true,
-      renderCell: ({ row }) => row.email_id || "-",
-    }] : []),
-    ...(show("Mobile") ? [{
-      field: "mob_no",
-      headerName: lbl("Mobile", "Mobile No."),
-      width: 100,
-      sortable: true,
-      renderCell: ({ row }) => row.mob_no || "-",
-    }] : []),
-    ...(show("Date Of Birth") ? [{
-      field: "emp_dob",
-      headerName: lbl("Date Of Birth", "Date of Birth"),
-      sortable: true,
-      width: 100,
-      renderCell: ({ row }) => formatDate(row.emp_dob),
-    }] : []),
-    ...(show("Date Of Joining") ? [{
-      field: "emp_doj",
-      headerName: lbl("Date Of Joining", "Date of Joining"),
-      width: 100,
-      sortable: true,
-      renderCell: ({ row }) => formatDate(row.emp_doj),
-    }] : []),
+                  {show("Designation") && (
+                    <span style={{ fontSize: 12, marginLeft: "10%" }}>
+                      {row.user_desig} | {row.bu_name}
+                    </span>
+                  )}
+                </div>
+              );
+            },
+          },
+        ]
+      : []),
+    ...(show("Department")
+      ? [
+          {
+            field: "dep_name",
+            headerName: lbl("Department", departmentLabel),
+            sortable: true,
+            width: 70,
+          },
+        ]
+      : []),
+    ...(show("Territory")
+      ? [
+          {
+            field: "ter_name",
+            headerName: `${lbl("Territory", territoryLabel)} Details`,
+            sortable: true,
+            width: 200,
+            truncateTooltip: true,
+          },
+        ]
+      : []),
+    ...(show("Reporting To")
+      ? [
+          {
+            field: "repto_name",
+            headerName: lbl("Reporting To", "Reporting To"),
+            sortable: true,
+            truncateTooltip: true,
+            renderCell: ({ row }) => row.repto_name || "-",
+          },
+        ]
+      : []),
+    ...(show("Email")
+      ? [
+          {
+            field: "email_id",
+            headerName: lbl("Email", "Email ID"),
+            width: 100,
+            sortable: true,
+            renderCell: ({ row }) => row.email_id || "-",
+          },
+        ]
+      : []),
+    ...(show("Mobile")
+      ? [
+          {
+            field: "mob_no",
+            headerName: lbl("Mobile", "Mobile No."),
+            width: 100,
+            sortable: true,
+            renderCell: ({ row }) => row.mob_no || "-",
+          },
+        ]
+      : []),
+    ...(show("Date Of Birth")
+      ? [
+          {
+            field: "emp_dob",
+            headerName: lbl("Date Of Birth", "Date of Birth"),
+            sortable: true,
+            width: 100,
+            renderCell: ({ row }) => formatDate(row.emp_dob),
+          },
+        ]
+      : []),
+    ...(show("Date Of Joining")
+      ? [
+          {
+            field: "emp_doj",
+            headerName: lbl("Date Of Joining", "Date of Joining"),
+            width: 100,
+            sortable: true,
+            renderCell: ({ row }) => formatDate(row.emp_doj),
+          },
+        ]
+      : []),
     {
       field: "status",
       headerName: "Status",
@@ -570,20 +590,69 @@ function UserList() {
   /* ---------- excel columns: same visibility and aliases, no cell renderers ---------- */
   const ExcelColumn = [
     { field: "sl", headerName: "#" },
-    ...(show("First Name") ? [{ field: "name", headerName: lbl("First Name", "Name") }] : []),
-    ...(show("Designation") ? [{ field: "user_desig", headerName: lbl("Designation", "Designation") }] : []),
-    ...(show("Department") ? [{ field: "dept_name", headerName: lbl("Department", departmentLabel) }] : []),
-    ...(show("Zone") ? [{ field: "zone_name", headerName: lbl("Zone", zonelabel) }] : []),
-    ...(show("Region") ? [{ field: "reg_name", headerName: lbl("Region", regLabel) }] : []),
-    ...(show("Territory") ? [{ field: "ter_name", headerName: `${lbl("Territory", territoryLabel)} Details` }] : []),
-    ...(show("Address") ? [{ field: "user_addr", headerName: lbl("Address", "Address") }] : []),
-    ...(show("Reporting To") ? [{ field: "repto_fname", headerName: lbl("Reporting To", "Reporting To") }] : []),
-    ...(show("Email") ? [{ field: "email_id", headerName: lbl("Email", "Email ID") }] : []),
-    ...(show("Mobile") ? [{ field: "mob_no", headerName: lbl("Mobile", "Mobile No.") }] : []),
-    ...(show("Date Of Birth") ? [{ field: "emp_dob", headerName: lbl("Date Of Birth", "Date of Birth"), type: 'date' }] : []),
-    ...(show("Date Of Joining") ? [{ field: "emp_doj", headerName: lbl("Date Of Joining", "Date of Joining"), type: 'date' }] : []),
+    ...(show("First Name")
+      ? [{ field: "full_name", headerName: lbl("First Name", "Name") }]
+      : []),
+    ...(show("Designation")
+      ? [{ field: "user_desig", headerName: lbl("Designation", "Designation") }]
+      : []),
+      ...(show("Business Unit")
+  ? [{ field: "bu_name", headerName: businessLabel }]
+  : []),
+    ...(show("Department")
+      ? [{ field: "dep_name", headerName: lbl("Department", departmentLabel) }]
+      : []),
+    ...(show("Zone")
+      ? [{ field: "zone_name", headerName: lbl("Zone", zonelabel) }]
+      : []),
+    ...(show("Region")
+      ? [{ field: "reg_name", headerName: lbl("Region", regLabel) }]
+      : []),
+    ...(show("Territory")
+      ? [
+          {
+            field: "ter_name",
+            headerName: `${lbl("Territory", territoryLabel)} Details`,
+          },
+        ]
+      : []),
+    ...(show("Address")
+      ? [{ field: "user_addr", headerName: lbl("Address", "Address") }]
+      : []),
+    ...(show("Reporting To")
+      ? [
+          {
+            field: "repto_name",
+            headerName: lbl("Reporting To", "Reporting To"),
+          },
+        ]
+      : []),
+    ...(show("Email")
+      ? [{ field: "email_id", headerName: lbl("Email", "Email ID") }]
+      : []),
+    ...(show("Mobile")
+      ? [{ field: "mob_no", headerName: lbl("Mobile", "Mobile No.") }]
+      : []),
+    ...(show("Date Of Birth")
+      ? [
+          {
+            field: "emp_dob",
+            headerName: lbl("Date Of Birth", "Date of Birth"),
+            type: "date",
+          },
+        ]
+      : []),
+    ...(show("Date Of Joining")
+      ? [
+          {
+            field: "emp_doj",
+            headerName: lbl("Date Of Joining", "Date of Joining"),
+            type: "date",
+          },
+        ]
+      : []),
     { field: "acc_stat", headerName: "Status" },
-  ]
+  ];
 
   const handleUserClick = async (row) => {
     try {
@@ -593,17 +662,17 @@ function UserList() {
       setDialogActiveStat(0);
       setDeactivateErrors({});
 
-      let response = await api.post('/getUserData', { id: row.user_id });
-      let resUserData = Array.isArray(response.data.data) ? response.data.data : [];
+      let response = await api.post("/getUserData", { id: row.user_id });
+      let resUserData = Array.isArray(response.data.data)
+        ? response.data.data
+        : [];
       setDialogData(resUserData);
 
       const d = resUserData[0];
 
       const imageUpl = d?.image_upl;
       setPreviewImage(
-        imageUpl
-          ? `${process.env.REACT_APP_PROFILE_URL}/${imageUpl}`
-          : profile
+        imageUpl ? `${process.env.REACT_APP_PROFILE_URL}/${imageUpl}` : profile,
       );
 
       // ── Prefill Status + deactivation fields from fetched user data ──
@@ -611,12 +680,19 @@ function UserList() {
       setDialogActiveStat(fetchedStat);
       setCurrentAccStat(fetchedStat);
 
-      const invalidDates = ['1900-01-01', '1970-01-01', '0000-00-00', '1899-12-31'];
-      const relievingDateStr = d?.emp_reliev_dt ? d.emp_reliev_dt.split("T")[0] : "";
+      const invalidDates = [
+        "1900-01-01",
+        "1970-01-01",
+        "0000-00-00",
+        "1899-12-31",
+      ];
+      const relievingDateStr = d?.emp_reliev_dt
+        ? d.emp_reliev_dt.split("T")[0]
+        : "";
       setRelievingDate(
         relievingDateStr && !invalidDates.includes(relievingDateStr)
           ? relievingDateStr
-          : ""
+          : "",
       );
       setDeactivateType(String(d?.deact_type || "0"));
       setDeactivateRemarks(d?.deact_rem || "");
@@ -632,26 +708,22 @@ function UserList() {
 
   const handleDelete = async (row) => {
     try {
-      setModifyLoading(true)
+      setModifyLoading(true);
       let payload = {
-        user_id: row.user_id
-      }
-      let response = await api.post("/userDelete", payload)
+        user_id: row.user_id,
+      };
+      let response = await api.post("/userDelete", payload);
       if (response.data.status === 200) {
-        toast.success(response.data.message)
-        navigate("/Users/users_list")
+        toast.success(response.data.message);
+        navigate("/Users/users_list");
+      } else {
+        toast.error(response.data.message);
       }
-      else {
-        toast.error(response.data.message)
-      }
-
-    }
-    catch (err) {
-      console.log("delete Error", err)
-    }
-    finally {
-      setModifyLoading(false)
-      closeConfirmationDialog()
+    } catch (err) {
+      console.log("delete Error", err);
+    } finally {
+      setModifyLoading(false);
+      closeConfirmationDialog();
     }
   };
 
@@ -675,7 +747,8 @@ function UserList() {
   const handleDeactivateClick = () => {
     if (!validateDeactivation()) return;
 
-    const name = `${dialogData[0]?.first_name || ""} ${dialogData[0]?.last_name || ""}`.trim();
+    const name =
+      `${dialogData[0]?.first_name || ""} ${dialogData[0]?.last_name || ""}`.trim();
 
     showConfirmationDialog({
       title: "Confirmation",
@@ -719,7 +792,8 @@ function UserList() {
 
   // ── Logout user from the App (from the user detail dialog) ──
   const showLogoutConfirmation = () => {
-    const name = `${dialogData[0]?.first_name || ""} ${dialogData[0]?.last_name || ""}`.trim();
+    const name =
+      `${dialogData[0]?.first_name || ""} ${dialogData[0]?.last_name || ""}`.trim();
 
     showConfirmationDialog({
       title: "Confirmation",
@@ -738,12 +812,17 @@ function UserList() {
       const res = await api.post("/logoutApp", { user_id: dialogData[0]?.id });
 
       if (res.data.success) {
-        const name = `${dialogData[0]?.first_name || ""} ${dialogData[0]?.last_name || ""}`.trim();
+        const name =
+          `${dialogData[0]?.first_name || ""} ${dialogData[0]?.last_name || ""}`.trim();
         toast.success(`${name} has been Logged Out!`);
 
         // Refresh dialog data to reflect updated app_stat
-        const response = await api.post('/getUserData', { id: dialogData[0]?.id });
-        const resUserData = Array.isArray(response.data.data) ? response.data.data : [];
+        const response = await api.post("/getUserData", {
+          id: dialogData[0]?.id,
+        });
+        const resUserData = Array.isArray(response.data.data)
+          ? response.data.data
+          : [];
         setDialogData(resUserData);
       } else {
         toast.error(res.data.message || "Logout failed");
@@ -766,18 +845,41 @@ function UserList() {
       const safeColumns = ExcelColumn.map(
         ({ renderCell, renderHeader, ...rest }) => rest,
       );
-      const invalidDates = ['1900-01-01', '1970-01-01', '0000-00-00', '1899-12-31'];
-      const dojChanges = tableData.map((val) => ({ ...val, emp_dob: val.emp_dob ? val.emp_dob.split("T")[0] : null, emp_doj: val.emp_doj ? val.emp_doj.split("T")[0] : null }))
+      const invalidDates = [
+        "1900-01-01",
+        "1970-01-01",
+        "0000-00-00",
+        "1899-12-31",
+      ];
+      const dojChanges = tableData.map((val) => ({
+        ...val,
+        emp_dob: val.emp_dob ? val.emp_dob.split("T")[0] : null,
+        emp_doj: val.emp_doj ? val.emp_doj.split("T")[0] : null,
+      }));
       const excelData = dojChanges.map((val) => ({
-        ...val, acc_stat: val.acc_stat === 1 ? "Inactive" : "Active", name: `${val.first_name ? val.first_name : ""} ${val.last_name ? val.last_name : ''}`,
-        emp_dob: val.emp_dob && !invalidDates.includes(val.emp_dob) ? dayjs(val.emp_dob).format('DD-MMM-YYYY') : "-",
-        emp_doj: val.emp_doj && !invalidDates.includes(val.emp_doj) ? dayjs(val.emp_doj).format('DD-MMM-YYYY') : "-",
-      }))
-      let filename = `User-Details-${dayjs().format("DD-MMM-YYYY")}`
-      DownloadNoCell(excelData, safeColumns, filename, setProgress, toast, 'User_Details')
-    }
-    catch (err) {
-      console.log("Excel Export err", err)
+        ...val,
+        acc_stat: val.acc_stat === 1 ? "Inactive" : "Active",
+        // name: `${val.first_name ? val.first_name : ""} ${val.last_name ? val.last_name : ''}`,
+        emp_dob:
+          val.emp_dob && !invalidDates.includes(val.emp_dob)
+            ? dayjs(val.emp_dob).format("DD-MMM-YYYY")
+            : "-",
+        emp_doj:
+          val.emp_doj && !invalidDates.includes(val.emp_doj)
+            ? dayjs(val.emp_doj).format("DD-MMM-YYYY")
+            : "-",
+      }));
+      let filename = `User-Details-${dayjs().format("DD-MMM-YYYY")}`;
+      DownloadNoCell(
+        excelData,
+        safeColumns,
+        filename,
+        setProgress,
+        toast,
+        "User_Details",
+      );
+    } catch (err) {
+      console.log("Excel Export err", err);
     }
   };
 
@@ -785,34 +887,48 @@ function UserList() {
   const d0 = dialogData[0];
 
   const empStatusText =
-    d0?.emp_stat_id === 1 ? 'Trainee'
-      : d0?.emp_stat_id === 2 ? 'Probation'
-        : d0?.emp_stat_id === 3 ? 'Confirmed'
-          : '';
+    d0?.emp_stat_id === 1
+      ? "Trainee"
+      : d0?.emp_stat_id === 2
+        ? "Probation"
+        : d0?.emp_stat_id === 3
+          ? "Confirmed"
+          : "";
 
   const empTypeText =
-    d0?.emp_type_id === 3 ? 'Franchisee'
-      : d0?.emp_type_id === 1 ? 'On Roll'
-        : d0?.emp_type_id === 2 ? 'Outsourced'
-          : '';
+    d0?.emp_type_id === 3
+      ? "Franchisee"
+      : d0?.emp_type_id === 1
+        ? "On Roll"
+        : d0?.emp_type_id === 2
+          ? "Outsourced"
+          : "";
 
   const headerLine1 = [
     show("Designation") && d0?.user_desig ? d0.user_desig : null,
-    show("Employee Code") ? `${lbl("Employee Code", "Emp Code")}: ${d0?.emp_code || ''}` : null,
+    show("Employee Code")
+      ? `${lbl("Employee Code", "Emp Code")}: ${d0?.emp_code || ""}`
+      : null,
     show("Employee Status") && empStatusText ? empStatusText : null,
-  ].filter(Boolean).join(' | ');
+  ]
+    .filter(Boolean)
+    .join(" | ");
 
   const headerLine2 = [
     show("Date Of Joining")
-      ? `${lbl("Date Of Joining", "DOJ")}: ${d0?.emp_doj ? dayjs(d0.emp_doj).format('DD-MMM-YYYY') : ''}`
+      ? `${lbl("Date Of Joining", "DOJ")}: ${d0?.emp_doj ? dayjs(d0.emp_doj).format("DD-MMM-YYYY") : ""}`
       : null,
     show("Employee Type") && empTypeText ? empTypeText : null,
-  ].filter(Boolean).join(' | ');
+  ]
+    .filter(Boolean)
+    .join(" | ");
 
   const headerLine3 = [
-    show("Mobile") ? `${lbl("Mobile", "Mobile")}: ${d0?.mob_no || ''}` : null,
-    show("Email") ? `${lbl("Email", "Email")}: ${d0?.email_id || ''}` : null,
-  ].filter(Boolean).join('   ');
+    show("Mobile") ? `${lbl("Mobile", "Mobile")}: ${d0?.mob_no || ""}` : null,
+    show("Email") ? `${lbl("Email", "Email")}: ${d0?.email_id || ""}` : null,
+  ]
+    .filter(Boolean)
+    .join("   ");
 
   const showOtpRow = show("App OTP") || show("Auth Key");
 
@@ -1029,70 +1145,94 @@ function UserList() {
           maxWidth={false}
           PaperProps={{
             sx: {
-              width: { lg: '1200px', md: '1200px', sm: '80%', xs: '95%' },
-              position: 'absolute',
+              width: { lg: "1200px", md: "1200px", sm: "80%", xs: "95%" },
+              position: "absolute",
               top: 5,
             },
           }}
         >
-
-          <DialogContent >
-            <Box sx={{ position: 'absolute', top: 0, right: 5 }}>
+          <DialogContent>
+            <Box sx={{ position: "absolute", top: 0, right: 5 }}>
               <IconButton onClick={() => setUserDialog(false)}>
                 <CloseIcon />
               </IconButton>
             </Box>
-            <Grid container >
+            <Grid container>
               <Grid size={{ xs: 12, sm: 6, lg: 3 }}>
                 <img
                   src={previewImage}
                   alt="profile"
                   style={{
-                    width: '200px',
-                    height: '200px',
-                    borderRadius: '5px',
-                    objectFit: 'cover',
-                    marginBottom: '10px',
-                    border: '1px solid #026cb6',
+                    width: "200px",
+                    height: "200px",
+                    borderRadius: "5px",
+                    objectFit: "cover",
+                    marginBottom: "10px",
+                    border: "1px solid #026cb6",
                   }}
                 />
               </Grid>
 
               <Grid size={{ xs: 12, sm: 6 }}>
-                <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
+                <Box sx={{ display: "flex", flexDirection: "column", gap: 1 }}>
                   {show("First Name") && (
-                    <Typography sx={{ fontWeight: 600, fontSize: '24px', textTransform: 'uppercase' }}>
+                    <Typography
+                      sx={{
+                        fontWeight: 600,
+                        fontSize: "24px",
+                        textTransform: "uppercase",
+                      }}
+                    >
                       {`${d0?.first_name || ""} ${d0?.last_name || ""}`.trim()}
                     </Typography>
                   )}
 
                   {headerLine1 && (
-                    <Typography sx={{ fontSize: '16px' }}>{headerLine1}</Typography>
+                    <Typography sx={{ fontSize: "16px" }}>
+                      {headerLine1}
+                    </Typography>
                   )}
 
                   {headerLine2 && (
-                    <Typography sx={{ fontSize: '16px' }}>{headerLine2}</Typography>
+                    <Typography sx={{ fontSize: "16px" }}>
+                      {headerLine2}
+                    </Typography>
                   )}
 
                   {headerLine3 && (
-                    <Typography sx={{ fontSize: '16px', whiteSpace: 'pre' }}>{headerLine3}</Typography>
+                    <Typography sx={{ fontSize: "16px", whiteSpace: "pre" }}>
+                      {headerLine3}
+                    </Typography>
                   )}
                 </Box>
               </Grid>
             </Grid>
 
             <Box sx={{ mt: 3 }}>
-              <Grid container >
+              <Grid container>
                 <Grid size={{ xs: 12, lg: 6 }}>
-                  <table width="100%" style={{ borderCollapse: 'collapse' }}>
+                  <table width="100%" style={{ borderCollapse: "collapse" }}>
                     <tbody>
                       {show("App Access") && (
-                        <tr style={{ fontSize: '16px', borderTop: '1px solid #c7c7c7' }}>
-                          <td className="tdstyle" style={{ padding: '7px 8px' }}>
-                            <span style={{ fontWeight: 600 }}>{lbl("App Access", "App Login")}</span>
+                        <tr
+                          style={{
+                            fontSize: "16px",
+                            borderTop: "1px solid #c7c7c7",
+                          }}
+                        >
+                          <td
+                            className="tdstyle"
+                            style={{ padding: "7px 8px" }}
+                          >
+                            <span style={{ fontWeight: 600 }}>
+                              {lbl("App Access", "App Login")}
+                            </span>
                           </td>
-                          <td className="tdstyle" style={{ padding: '7px 8px' }}>
-                            <label>Yes:</label>{' '}
+                          <td
+                            className="tdstyle"
+                            style={{ padding: "7px 8px" }}
+                          >
+                            <label>Yes:</label>{" "}
                             <input
                               type="radio"
                               value="0"
@@ -1100,8 +1240,11 @@ function UserList() {
                               readOnly
                             />
                           </td>
-                          <td className="tdstyle" style={{ padding: '7px 8px' }}>
-                            <label style={{ paddingLeft: '20px' }}>No:</label>{' '}
+                          <td
+                            className="tdstyle"
+                            style={{ padding: "7px 8px" }}
+                          >
+                            <label style={{ paddingLeft: "20px" }}>No:</label>{" "}
                             <input
                               type="radio"
                               value="1"
@@ -1109,87 +1252,184 @@ function UserList() {
                               readOnly
                             />
                           </td>
-                          <td className="tdstyle" style={{ padding: '7px 8px' }}></td>
+                          <td
+                            className="tdstyle"
+                            style={{ padding: "7px 8px" }}
+                          ></td>
                         </tr>
                       )}
 
                       {show("App Configured Status") && (
-                        <tr style={{ fontSize: '16px', borderTop: '1px solid #c7c7c7' }}>
-                          <td className="tdstyle" style={{ padding: '8px 8px' }}>
-                            <span style={{ fontWeight: 600 }}>{lbl("App Configured Status", "App Configured")}</span>
+                        <tr
+                          style={{
+                            fontSize: "16px",
+                            borderTop: "1px solid #c7c7c7",
+                          }}
+                        >
+                          <td
+                            className="tdstyle"
+                            style={{ padding: "8px 8px" }}
+                          >
+                            <span style={{ fontWeight: 600 }}>
+                              {lbl("App Configured Status", "App Configured")}
+                            </span>
                           </td>
-                          <td className="tdstyle" style={{ padding: '7px 8px' }}>
+                          <td
+                            className="tdstyle"
+                            style={{ padding: "7px 8px" }}
+                          >
                             {d0?.app_stat === 1 ? (
                               <FaThumbsUp size={25} color="#3c8dbc" />
                             ) : (
                               <FaThumbsDown size={25} color="#3c8dbc" />
                             )}
                           </td>
-                          <td colSpan={2} className="tdstyle" style={{ padding: '7px 8px' }}>
-                            {show("Mobile App Version") && d0?.app_version}
+                          <td
+                            colSpan={2}
+                            className="tdstyle"
+                            style={{ padding: "7px 8px" }}
+                          >
+                            {show("Mobile App Version") &&
+                              `${lbl("Mobile App Version", "App Version")}: ${d0?.app_version || ""}`}
                           </td>
                         </tr>
                       )}
 
                       {showOtpRow && (
-                        <tr style={{ fontSize: '16px', borderTop: '1px solid #c7c7c7' }}>
+                        <tr
+                          style={{
+                            fontSize: "16px",
+                            borderTop: "1px solid #c7c7c7",
+                          }}
+                        >
                           {show("App OTP") && (
                             <>
-                              <td className="tdstyle" style={{ padding: '7px 8px' }}>
-                                <span style={{ fontWeight: 600 }}>{lbl("App OTP", "OTP")}:</span>
+                              <td
+                                className="tdstyle"
+                                style={{ padding: "7px 8px" }}
+                              >
+                                <span style={{ fontWeight: 600 }}>
+                                  {lbl("App OTP", "OTP")}:
+                                </span>
                               </td>
-                              <td className="tdstyle" style={{ padding: '7px 8px' }}>{d0?.app_otp}</td>
+                              <td
+                                className="tdstyle"
+                                style={{ padding: "7px 8px" }}
+                              >
+                                {d0?.app_otp}
+                              </td>
                             </>
                           )}
                           {show("Auth Key") && (
                             <>
-                              <td className="tdstyle" style={{ padding: '7px 8px' }}>
-                                <span style={{ fontWeight: 600 }}>{lbl("Auth Key", "Auth Key")}:</span>
+                              <td
+                                className="tdstyle"
+                                style={{ padding: "7px 8px" }}
+                              >
+                                <span style={{ fontWeight: 600 }}>
+                                  {lbl("Auth Key", "Auth Key")}:
+                                </span>
                               </td>
-                              <td className="tdstyle" style={{ padding: '7px 8px' }}>{d0?.auth_key}</td>
+                              <td
+                                className="tdstyle"
+                                style={{ padding: "7px 8px" }}
+                              >
+                                {d0?.auth_key}
+                              </td>
                             </>
                           )}
                         </tr>
                       )}
 
                       {show("Last App Login") && (
-                        <tr style={{ fontSize: '16px', borderTop: '1px solid #c7c7c7' }}>
-                          <td className="tdstyle" style={{ padding: '7px 8px' }}>
-                            <span style={{ fontWeight: 600 }}>{lbl("Last App Login", "Last App Login")}:</span>
+                        <tr
+                          style={{
+                            fontSize: "16px",
+                            borderTop: "1px solid #c7c7c7",
+                          }}
+                        >
+                          <td
+                            className="tdstyle"
+                            style={{ padding: "7px 8px" }}
+                          >
+                            <span style={{ fontWeight: 600 }}>
+                              {lbl("Last App Login", "Last App Login")}:
+                            </span>
                           </td>
-                          <td colSpan={3} className="tdstyle" style={{ padding: '7px 8px' }}>
+                          <td
+                            colSpan={3}
+                            className="tdstyle"
+                            style={{ padding: "7px 8px" }}
+                          >
                             {d0?.last_app_login &&
-                              !dayjs(d0?.last_app_login).isSame('1900-01-01', 'day')
-                              ? dayjs(d0?.last_app_login).format('DD MMM YYYY hh:mm a')
-                              : ''}
+                            !dayjs(d0?.last_app_login).isSame(
+                              "1900-01-01",
+                              "day",
+                            )
+                              ? dayjs(d0?.last_app_login).format(
+                                  "DD MMM YYYY hh:mm a",
+                                )
+                              : ""}
                           </td>
                         </tr>
                       )}
 
                       {show("Last Web Login") && (
-                        <tr style={{ fontSize: '16px', borderTop: '1px solid #c7c7c7' }}>
-                          <td className="tdstyle" style={{ padding: '7px 8px' }}>
-                            <span style={{ fontWeight: 600 }}>{lbl("Last Web Login", "Last Web Login")}:</span>
+                        <tr
+                          style={{
+                            fontSize: "16px",
+                            borderTop: "1px solid #c7c7c7",
+                          }}
+                        >
+                          <td
+                            className="tdstyle"
+                            style={{ padding: "7px 8px" }}
+                          >
+                            <span style={{ fontWeight: 600 }}>
+                              {lbl("Last Web Login", "Last Web Login")}:
+                            </span>
                           </td>
-                          <td colSpan={3} className="tdstyle" style={{ padding: '7px 8px' }}>
+                          <td
+                            colSpan={3}
+                            className="tdstyle"
+                            style={{ padding: "7px 8px" }}
+                          >
                             {d0?.last_web_login &&
-                              !dayjs(d0?.last_web_login).isSame('1900-01-01', 'day')
-                              ? dayjs(d0?.last_web_login).format('DD MMM YYYY hh:mm a')
-                              : ''}
+                            !dayjs(d0?.last_web_login).isSame(
+                              "1900-01-01",
+                              "day",
+                            )
+                              ? dayjs(d0?.last_web_login).format(
+                                  "DD MMM YYYY hh:mm a",
+                                )
+                              : ""}
                           </td>
                         </tr>
                       )}
 
                       {d0?.app_stat === 1 && show("Logout from the App") && (
-                        <tr style={{ fontSize: '16px', borderTop: '1px solid #c7c7c7' }}>
-                          <td colSpan={4} align="center" className="tdstyle" style={{ padding: '7px 8px' }}>
+                        <tr
+                          style={{
+                            fontSize: "16px",
+                            borderTop: "1px solid #c7c7c7",
+                          }}
+                        >
+                          <td
+                            colSpan={4}
+                            align="center"
+                            className="tdstyle"
+                            style={{ padding: "7px 8px" }}
+                          >
                             <Button
                               variant="contained"
                               color="error"
                               sx={{ mt: 1 }}
                               onClick={showLogoutConfirmation}
                             >
-                              {lbl("Logout from the App", "Logout from the App")}
+                              {lbl(
+                                "Logout from the App",
+                                "Logout from the App",
+                              )}
                             </Button>
                           </td>
                         </tr>
@@ -1197,25 +1437,40 @@ function UserList() {
                     </tbody>
                   </table>
                 </Grid>
-                <Grid size={{ xs: 12, lg: 6 }} >
-                  <FormControl sx={{ ml: { md: 10, xs: 0 }, mt: { xs: 3, md: 0 } }}>
+                <Grid size={{ xs: 12, lg: 6 }}>
+                  <FormControl
+                    sx={{ ml: { md: 10, xs: 0 }, mt: { xs: 3, md: 0 } }}
+                  >
                     <InputLabel id="status">Status</InputLabel>
-                    <Select sx={{ width: 200 }} size="small" labelId="status" label="status" onChange={(e) => setDialogActiveStat(e.target.value)} value={dialogActiveStat}>
+                    <Select
+                      sx={{ width: 200 }}
+                      size="small"
+                      labelId="status"
+                      label="status"
+                      onChange={(e) => setDialogActiveStat(e.target.value)}
+                      value={dialogActiveStat}
+                    >
                       <MenuItem value={0}>Active</MenuItem>
                       <MenuItem value={1}>In Active</MenuItem>
-
                     </Select>
                   </FormControl>
                   {Number(dialogActiveStat) === 1 && (
-                    <Box sx={{ display: 'flex', flexDirection: 'column' }}>
+                    <Box sx={{ display: "flex", flexDirection: "column" }}>
                       {show("Date Of Relieving") && (
-                        <FormControl sx={{ ml: { md: 10, xs: 0 }, mt: { xs: 3, md: 2 } }}>
+                        <FormControl
+                          sx={{ ml: { md: 10, xs: 0 }, mt: { xs: 3, md: 2 } }}
+                        >
                           <LocalizationProvider dateAdapter={AdapterDayjs}>
                             <DatePicker
-                              label={lbl("Date Of Relieving", "Date Of Relieving")}
+                              label={lbl(
+                                "Date Of Relieving",
+                                "Date Of Relieving",
+                              )}
                               format="DD MMM YYYY"
                               maxDate={dayjs()}
-                              value={relievingDate ? dayjs(relievingDate) : null}
+                              value={
+                                relievingDate ? dayjs(relievingDate) : null
+                              }
                               defaultCalendarMonth={dayjs()}
                               placeholder={`Select ${lbl("Date Of Relieving", "Date of Relieving")}`}
                               onChange={(newValue) => {
@@ -1225,22 +1480,32 @@ function UserList() {
                               }}
                               slotProps={{
                                 textField: {
-                                  size: 'small',
+                                  size: "small",
                                   required: req("Date Of Relieving"),
                                   sx: { width: 200 },
-                                  error: Boolean(deactivateErrors.relievingDate),
+                                  error: Boolean(
+                                    deactivateErrors.relievingDate,
+                                  ),
                                   helperText: deactivateErrors.relievingDate,
-                                }
+                                },
                               }}
                             />
                           </LocalizationProvider>
                         </FormControl>
                       )}
                       {show("Deactivation Type") && (
-                        <FormControl required={req("Deactivation Type")} sx={{ ml: { md: 10, xs: 0 }, mt: { xs: 3, md: 2 } }}>
-                          <InputLabel id="deact">{lbl("Deactivation Type", "Deactivation Type")}</InputLabel>
+                        <FormControl
+                          required={req("Deactivation Type")}
+                          sx={{ ml: { md: 10, xs: 0 }, mt: { xs: 3, md: 2 } }}
+                        >
+                          <InputLabel id="deact">
+                            {lbl("Deactivation Type", "Deactivation Type")}
+                          </InputLabel>
                           <Select
-                            label={lbl("Deactivation Type", "Deactivation Type")}
+                            label={lbl(
+                              "Deactivation Type",
+                              "Deactivation Type",
+                            )}
                             labelId="deact"
                             size="small"
                             sx={{ width: 200 }}
@@ -1253,14 +1518,18 @@ function UserList() {
                             <MenuItem value={3}>Absconded</MenuItem>
                           </Select>
                           {deactivateErrors.deactivateType && (
-                            <Typography sx={{ color: "#d32f2f", fontSize: "12px", ml: 1 }}>
+                            <Typography
+                              sx={{ color: "#d32f2f", fontSize: "12px", ml: 1 }}
+                            >
                               {deactivateErrors.deactivateType}
                             </Typography>
                           )}
                         </FormControl>
                       )}
                       {show("Remarks") && (
-                        <FormControl sx={{ ml: { md: 10, xs: 0 }, mt: { xs: 3, md: 2 } }}>
+                        <FormControl
+                          sx={{ ml: { md: 10, xs: 0 }, mt: { xs: 3, md: 2 } }}
+                        >
                           <TextField
                             multiline
                             placeholder={`Enter ${lbl("Remarks", "Remarks")}`}
@@ -1268,46 +1537,53 @@ function UserList() {
                             size="small"
                             value={deactivateRemarks}
                             onChange={(e) => {
-                              const onlyText = e.target.value.replace(/^\s+/, "");
+                              const onlyText = e.target.value.replace(
+                                /^\s+/,
+                                "",
+                              );
                               setDeactivateRemarks(onlyText);
                             }}
                             error={Boolean(deactivateErrors.deactivateRemarks)}
                             helperText={deactivateErrors.deactivateRemarks}
                             sx={{
                               width: 200,
-                              '& .MuiInputBase-root': {
-
-                              },
-                              '& textarea': {
-                                resize: 'both',
-                                overflow: 'auto',
+                              "& .MuiInputBase-root": {},
+                              "& textarea": {
+                                resize: "both",
+                                overflow: "auto",
                               },
                             }}
                           />
                         </FormControl>
                       )}
-                      {Number(currentAccStat) !== 1 && [0, 2].includes(Number(accStat)) && Number(sesUserId) !== Number(d0?.id) && (
-                        <Box sx={{ ml: { md: 10, xs: 0 }, mt: { xs: 3, md: 2 } }}>
-                          <Button
-                            sx={{ width: '15rem' }}
-                            variant="contained"
-                            color="error"
-                            onClick={handleDeactivateClick}
+                      {Number(currentAccStat) !== 1 &&
+                        [0, 2].includes(Number(accStat)) &&
+                        Number(sesUserId) !== Number(d0?.id) && (
+                          <Box
+                            sx={{ ml: { md: 10, xs: 0 }, mt: { xs: 3, md: 2 } }}
                           >
-                            Deactivate User
-                          </Button>
-                        </Box>
-                      )}
+                            <Button
+                              sx={{ width: "15rem" }}
+                              variant="contained"
+                              color="error"
+                              onClick={handleDeactivateClick}
+                            >
+                              Deactivate User
+                            </Button>
+                          </Box>
+                        )}
                     </Box>
-                  )
-                  }
-
+                  )}
                 </Grid>
               </Grid>
             </Box>
           </DialogContent>
           <DialogActions>
-            <Button variant="contained" onClick={() => setUserDialog(false)} color="warning">
+            <Button
+              variant="contained"
+              onClick={() => setUserDialog(false)}
+              color="warning"
+            >
               Close
             </Button>
           </DialogActions>
