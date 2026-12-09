@@ -153,7 +153,7 @@ const REGISTRY = {
   "Beat": { scope: "clinic", key: "beat", type: "select", optsFromClinic: "beatOptions", vk: "id", lk: "beat_name", def: "Beat", zeroEmpty: true },
   "Chain Name": { scope: "clinic", key: "phChain", type: "select", opts: "phChain", vk: "id", lk: "chain_name", def: "Pharmacy Chain Name", only: "retailer", hideWhen: (fm) => String(fm.retailerType) === "2" },
   "Clinic Name": { scope: "clinic", key: "clinicName", type: "text", def: "Clinic Name" },
-  "Hospital Attached": { scope: "clinic", key: "hospitalAttached", type: "select", opts: "hospital", pre: { id: "0", hosp_name: "Select Hospital" }, vk: "id", lk: "hosp_name", def: "Hospital Attached To", only: "hcp", zeroEmpty: true },
+  "Hospital Attached": { scope: "clinic", key: "hospitalAttached", type: "select", opts: "hospital", pre: { id: "0", name: "Select Hospital" }, vk: "id", lk: "name", def: "Hospital Attached To", only: "hcp", zeroEmpty: true },
   "Distributor": { scope: "clinic", key: "stkId", type: "distributor", def: "Distributor", firstOnly: true, zeroEmpty: true },
   "Pharmacy Attached": { scope: "clinic", key: "pharmacyAttached", type: "select", opts: "pharmacy", pre: { id: "0", name: "Select Pharmacy" }, vk: "id", lk: "name", def: "Pharmacy Attached", zeroEmpty: true },
   "Potentiality Class": { scope: "clinic", idx0form: true, key: "potentiality", type: "select", opts: "potentiality", vk: "id", lk: "cat_type", def: "Potentiality Class" },
@@ -193,6 +193,12 @@ const FILE_UPLOADS = [
 const validateEmail = (email) =>
   /^([\w-.]+)@((\[[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\.)|(([\w-]+\.)+))([a-zA-Z]{2,4}|[0-9]{1,3})(\]?)$/.test(email);
 const validateMobile = (mobile) => mobile && mobile.length === 10;
+// removes characters that break JSON: " and \ are dropped,
+// newlines, tabs and other control characters become a space
+const sanitizeText = (s) =>
+  String(s ?? "")
+    .replace(/["\\]/g, "")
+    .replace(/[\u0000-\u001F\u007F]/g, " ");
 const isEmptyVal = (f, v) => {
   if (Array.isArray(v)) return v.length === 0;
   if (v === null || v === undefined) return true;
@@ -231,6 +237,7 @@ function CreateCustomer() {
   const [accStat, setAccStat] = useState(null);
   const [editDataLoading, setEditDataLoading] = useState(!!decodedID && decodedID !== "0");
   const [masterPanel, setMasterPanel] = useState({});
+  const [ruleAddAccount, setRuleAddAccount] = useState(null);
   usePageTitle(`${masterPanel["ACCM"] || "Account"} Master`);
 
   useEffect(() => {
@@ -249,6 +256,20 @@ function CreateCustomer() {
   useEffect(() => {
     (async () => { setMasterPanel(await getMasterPanel()); })();
   }, []);
+
+  useEffect(()=>{
+     let useraccess=async()=>{
+      try{
+       let response=await api.post('/AccEditUser')
+       let data=response.data?.data || null
+       setRuleAddAccount(Number(data?.[0]?.rule_add_account));
+      }
+      catch(err){
+        console.log("user access stat",err)
+      }
+     }
+     useraccess()
+  },[])
 
   const [fieldConfig, setFieldConfig] = useState({});
   const [dropdowns, setDropdowns] = useState({ cusTypeMas: [] });
@@ -511,7 +532,6 @@ function CreateCustomer() {
           })
         : filteredClinics;
 
-    // Nothing changed in contact info -> still send the 1st clinic as default
     if (onlyChanged && sentClinics.length === 0 && filteredClinics.length > 0) {
       sentClinics = [filteredClinics[0]];
     }
@@ -523,9 +543,6 @@ function CreateCustomer() {
 
     const norm = (v) => String(v ?? "").trim().toLowerCase();
 
-    // Name of the selected "Pharmacy Attached" option (saved as pharma_name).
-    // Prefers the name stored on the clinic at selection time, then looks it up
-    // in the current options list as a fallback.
     const getPharmaName = (c) => {
       const pid = String(c.pharmacyAttached ?? "0");
       if (!pid || pid === "0") return "";
@@ -534,15 +551,12 @@ function CreateCustomer() {
       return opt?.name || "";
     };
 
-    // Potentiality class name (e.g. "BRONZ") for a clinic.
-    // Clinic 0 uses the form value; others use their own.
     const getPClassName = (c, i) => {
       const pid = String((i === 0 ? form.potentiality : c.potentiality) ?? "");
       const opt = potentialityOptions.find((o) => String(o.id) === pid);
       return opt?.cat_type || "";
     };
 
-    // Beat name for a clinic, from that clinic's own beat options.
     const getBeatName = (c) => {
       const bid = String(c.beat ?? "");
       if (!bid || bid === "0") return "";
@@ -561,126 +575,125 @@ function CreateCustomer() {
 
       return {
         customeClinicId: c.clinicId || 0,
-        customeClinicName: c.clinicName || "",
-        customeClinicAddress: c.address || "",
-        customeClinicCity: c.city || "",
-        customeClinicCityId: c.cityId || 0,
-        customeClinicZipCode: c.zipCode || 0,
-        customeClinicContactName: c.contactName || "",
-        customeClinicContactNo: c.contactNo || "",
-        customeClinicHospitalAttched: c.hospitalAttached || "0",
-        customeClinicPharmacyAttached: c.pharmacyAttached || "0",
-        pharmaname: getPharmaName(c),
-        customerClinicMeetingDays: c.meetingDays || [],
-        customeClinicTime: c.meetingTime || "",
-        customerClinicRepIncharge: form.cusType === "1" ? (c.repIncharge || "0") : (c.repInchargePOS || "0"),
-        customerClinicBeat: c.beat || "0",
-        customeStkId: c.stkId || "0",
-        phChain: c.phChain || "0",
-        contact_no1: c.contactNo2 || "",
-        ship_stat: sameAsBilling ? 1 : 0,
-        ship_address: sameAsBilling ? (c.address || "") : (c.shipAddress || ""),
-        ship_city: sameAsBilling ? (c.city || "") : (c.shipCity || ""),
-        ship_city_id: sameAsBilling ? (c.cityId || 0) : (c.shipCityId || 0),
-        ship_pincode: sameAsBilling ? (c.zipCode || "") : (c.shipPincode || ""),
-        customerPotentiality: (i === 0 ? form.potentiality : c.potentiality) || "0",
-        customeLoyalty: (i === 0 ? form.loyalty : c.loyalty) || "4",
-        customerFrequency: (i === 0 ? form.frequency : c.frequency) || "0",
+        customeClinicName: isVisible("Clinic Name") ? (c.clinicName || null) : null,
+        customeClinicAddress: isVisible("Address") ? (c.address || null) : null,
+        customeClinicCity: isVisible("City") ? (c.city || null) : null,
+        customeClinicCityId: isVisible("City") ? (c.cityId || 0) : 0,
+        customeClinicZipCode: isVisible("Zip Code") ? (c.zipCode || 0) : 0,
+        customeClinicContactName: isVisible("Contact Person") ? (c.contactName || null) : null,
+        customeClinicContactNo: isVisible("Contact No") ? (c.contactNo || null) : null,
+        customeClinicHospitalAttched: isVisible("Hospital Attached") ? (c.hospitalAttached || 0) : 0,
+        customeClinicPharmacyAttached: isVisible("Pharmacy Attached") ? (c.pharmacyAttached || 0) : 0,
+        pharmaname: isVisible("Pharmacy Attached") ? (getPharmaName(c) || null) : null,
+        customerClinicMeetingDays: isVisible("Meeting Days") ? (c.meetingDays || []) : [],
+        customeClinicTime: isVisible("Meeting Time") ? (c.meetingTime || null) : null,
+        customerClinicRepIncharge: form.cusType === "1" ? (c.repIncharge || 0) : (c.repInchargePOS || 0),
+        customerClinicBeat: isVisible("Beat") ? (c.beat || 0) : 0,
+        customeStkId: isVisible("Distributor") ? (c.stkId || 0) : 0,
+        phChain: isVisible("Chain Name") ? (c.phChain || 0) : 0,
+        contact_no1: isVisible("Contact No 2") || isVisible("Contact No 1") ? (c.contactNo2 || null) : null,
+        ship_stat: isVisible("Shipping Address") ? (sameAsBilling ? 1 : 0) : 0,
+        ship_address: isVisible("Shipping Address") ? ((sameAsBilling ? c.address : c.shipAddress) || null) : null,
+        ship_city: isVisible("Shipping City") ? ((sameAsBilling ? c.city : c.shipCity) || null) : null,
+        ship_city_id: isVisible("Shipping City") ? ((sameAsBilling ? c.cityId : c.shipCityId) || 0) : 0,
+        ship_pincode: isVisible("Shipping Pincode") ? ((sameAsBilling ? c.zipCode : c.shipPincode) || null) : null,
+        customerPotentiality: isVisible("Potentiality Class") ? ((i === 0 ? form.potentiality : c.potentiality) || 0) : 0,
+        customeLoyalty: isVisible("Loyalty Class") ? ((i === 0 ? form.loyalty : c.loyalty) || "4") : 0,
+        customerFrequency: isVisible("Visit Frequency/Year") ? ((i === 0 ? form.frequency : c.frequency) || 0) : 0,
 
-        // NEW: used by backend to build display_name
-        pClassName: getPClassName(c, i),
-        beatName: getBeatName(c),
+        pClassName: isVisible("Potentiality Class") ? (getPClassName(c, i) || null) : null,
+        beatName: isVisible("Beat") ? (getBeatName(c) || null) : null,
 
-        clinic_photo: typeof c.clinicPhoto === "string" ? c.clinicPhoto : "",
-        clinic_photo_removed: c.clinicPhoto === null ? 1 : 0,
-        letter_head_photo: typeof c.letterHead === "string" ? c.letterHead : "",
-        letter_head_photo_removed: c.letterHead === null ? 1 : 0,
-        gst_board: typeof c.gstBoard === "string" ? c.gstBoard : "",
-        gst_board_removed: c.gstBoard === null ? 1 : 0,
+        clinic_photo: isVisible("Clinic Photo") && typeof c.clinicPhoto === "string" ? (c.clinicPhoto || null) : null,
+        clinic_photo_removed: isVisible("Clinic Photo") && c.clinicPhoto === null ? 1 : 0,
+        letter_head_photo: isVisible("Letter Head") && typeof c.letterHead === "string" ? (c.letterHead || null) : null,
+        letter_head_photo_removed: isVisible("Letter Head") && c.letterHead === null ? 1 : 0,
+        gst_board: isVisible("GST board") && typeof c.gstBoard === "string" ? (c.gstBoard || null) : null,
+        gst_board_removed: isVisible("GST board") && c.gstBoard === null ? 1 : 0,
       };
     });
 
-    const full_name = form.lastName && form.lastName.trim()
+    const full_name = form.lastName && form.lastName.trim() && isVisible("Last Name")
       ? `${(form.firstName || "").trim()} ${form.lastName.trim()}`
       : (form.firstName || "").trim();
 
     return {
       cusType: form.cusType || "2",
-      customerRetType: form.retailerType || "1",
-      customerPractiseType: form.practiseType || "0",
-      pharmaType: form.pharmaType || "0",
-      reg_id: form.region || "0",
-      customeFirstName: form.firstName || "",
-      customeLastName: form.lastName || "",
+      customerRetType: isVisible("Type") ? (form.retailerType || 1) : 0,
+      customerPractiseType: isVisible("Practice Type/Speciality") ? (form.practiseType || 0) : 0,
+      pharmaType: isVisible("Retailer Type") ? (form.pharmaType || 0) : 0,
+      reg_id: isVisible("Region") ? (form.region || 0) : 0,
+      customeFirstName: isVisible("First Name") ? (form.firstName || null) : null,
+      customeLastName: isVisible("Last Name") ? (form.lastName || null) : null,
       full_name,
-      customeTitleQualification: form.titleQualification || "",
-      customerGender: form.gender || "1",
-      customerAgeGroup: form.agegroup || "1",
-      customerMobile: form.mobile || "",
-      customerSendSms: form.sendSms || "0",
-      customerEmail: form.email || "",
-      customerSendEmail: form.sendEmail || "0",
-      customerPotentiality: form.potentiality || "0",
-      customerFrequency: form.frequency || "0",
-      customeLoyalty: form.loyalty || "4",
-      customeLoyaltyType: form.loyaltyType || "1",
-      customerKOL: form.keyOpinionLeader || "0",
-      adoption: form.adoption || "0",
-      percep_lader_id: form.perceptionLadder || "0",
-      customeCompetitorPref: form.competitorPref || "",
-      customeMarketingTools: Array.isArray(form.marketingTools) ? form.marketingTools : [],
-      customeSocialType: form.socialType || "0",
-      customeCommonDisease: Array.isArray(form.commondisease) ? form.commondisease : [],
-      customeCampaign: form.campaign || "0",
-      hobbies: form.hobbies || "",
-      customeRemarks: form.remarks || "",
-      customerDOB: form.dob || "",
+      customeTitleQualification: isVisible("Title/Qualification") ? (form.titleQualification || null) : null,
+      customerGender: isVisible("Gender") ? (form.gender || 1) : 0,
+      customerAgeGroup: isVisible("Age Group") ? (form.agegroup || 1) : 0,
+      customerMobile: isVisible("Mobile") ? (form.mobile || null) : null,
+      customerSendSms: isVisible("Mobile") ? (form.sendSms || 0) : 0,
+      customerEmail: isVisible("Email") ? (form.email || null) : null,
+      customerSendEmail: isVisible("Email") ? (form.sendEmail || 0) : 0,
+      customerPotentiality: isVisible("Potentiality Class") ? (form.potentiality || 0) : 0,
+      customerFrequency: isVisible("Visit Frequency/Year") ? (form.frequency || 0) : 0,
+      customeLoyalty: isVisible("Loyalty Class") ? (form.loyalty || 4) : 0,
+      customeLoyaltyType: isVisible("Loyalty Type") ? (form.loyaltyType || 1) : 0,
+      customerKOL: isVisible("Key Opinion Leader") ? (form.keyOpinionLeader || 0) : 0,
+      adoption: isVisible("Adoption/Current Zone") ? (form.adoption || 0) : 0,
+      percep_lader_id: isVisible("Perception Ladder") ? (form.perceptionLadder || 0) : 0,
+      customeCompetitorPref: isVisible("Competitor Preference") ? (form.competitorPref || null) : null,
+      customeMarketingTools: isVisible("Marketing Tools") && Array.isArray(form.marketingTools) ? form.marketingTools : [],
+      customeSocialType: isVisible("Social Type") ? (form.socialType || 0) : 0,
+      customeCommonDisease: isVisible("Common Diseases Encountered") && Array.isArray(form.commondisease) ? form.commondisease : [],
+      customeCampaign: isVisible("Campaign") ? (form.campaign || 0) : 0,
+      hobbies: isVisible("Hobbies & Interests") ? (form.hobbies || null) : null,
+      customeRemarks: isVisible("Remarks") ? (form.remarks || null) : null,
+      customerDOB: isVisible("Birthday") ? (form.dob || null) : null,
       dob_stat: form.dobNA ? 1 : 0,
-      customerAniversaryDate: form.anniversary || "",
+      customerAniversaryDate: isVisible("Anniversary") ? (form.anniversary || null) : null,
       wedding_stat: form.anniversaryNA ? 1 : 0,
-      phChain: clinics[0]?.phChain || "0",
-      cus_code: form.cusCode || "",
-      amt_cus_code: form.amtCode || "",
-      pispl_cus_code: form.pisplCode || "",
-      instagram_id: form.instagram || "",
-      cr_limit: form.crLimit || "",
-      pay_terms: form.payTerms || "",
-      pay_mode_id: form.payMode || "0",
-      currency_id: form.currency || "0",
-      adv_stat: form.advStat || "0",
-      gst_stat: form.gstStat ? 1 : 0,
-      gst_no: form.gstStat ? (form.gstNo || "") : "",
-      pan_no: form.panNo || "",
-      msme_reg_no: form.msmeNo || "",
-      dr_reg_no: form.drRegNo || "",
+      phChain: isVisible("Chain Name") ? (clinics[0]?.phChain || 0) : 0,
+      cus_code: isVisible("Code") ? (form.cusCode || null) : null,
+      amt_cus_code: isVisible("AMT Code") ? (form.amtCode || null) : null,
+      pispl_cus_code: isVisible("PISPL Code") ? (form.pisplCode || null) : null,
+      instagram_id: isVisible("Instagram Handle") ? (form.instagram || null) : null,
+      cr_limit: isVisible("Credit Limit for Customer") ? (form.crLimit || 0) : 0,
+      pay_terms: isVisible("Customer Payment Terms") ? (form.payTerms || 0) : 0,
+      pay_mode_id: isVisible("Customer-Payment Method") ? (form.payMode || 0) : 0,
+      currency_id: isVisible("Currency") ? (form.currency || 0) : 0,
+      adv_stat: isVisible("Advanced Received") ? (form.advStat || 0) : 0,
+      gst_stat: isVisible("Is GST Register") && form.gstStat ? 1 : 0,
+      gst_no: isVisible("Customer-GST No") && form.gstStat ? (form.gstNo || null) : null,
+      pan_no: isVisible("PAN No") ? (form.panNo || null) : null,
+      msme_reg_no: isVisible("MSME Reg No.") ? (form.msmeNo || null) : null,
+      dr_reg_no: isVisible("Medical Reg. No") ? (form.drRegNo || null) : null,
       dl_stat: form.dlNA ? 1 : 0,
-      dl_no_1: form.dlNA ? "" : (form.dl1 || ""),
-      dl_no_1_valid_from: form.dlNA ? "" : (form.dl1From || ""),
-      dl_no_1_valid_to: form.dlNA ? "" : (form.dl1To || ""),
-      dl_no_2: form.dlNA ? "" : (form.dl2 || ""),
-      dl_no_2_valid_from: form.dlNA ? "" : (form.dl2From || ""),
-      dl_no_2_valid_to: form.dlNA ? "" : (form.dl2To || ""),
+      dl_no_1: isVisible("DL.1") && !form.dlNA ? (form.dl1 || null) : null,
+      dl_no_1_valid_from: isVisible("DL.1 Valid From") && !form.dlNA ? (form.dl1From || null) : null,
+      dl_no_1_valid_to: isVisible("DL.1 Valid upto") && !form.dlNA ? (form.dl1To || null) : null,
+      dl_no_2: isVisible("DL.2") && !form.dlNA ? (form.dl2 || null) : null,
+      dl_no_2_valid_from: isVisible("DL.2 Valid From") && !form.dlNA ? (form.dl2From || null) : null,
+      dl_no_2_valid_to: isVisible("DL.2 Valid upto") && !form.dlNA ? (form.dl2To || null) : null,
       ret_lic_stat: form.retNA ? 1 : 0,
-      ret_lic_1_no: form.retNA ? "" : (form.retLic1 || ""),
-      ret_lic_1_valid_from: form.retNA ? "" : (form.retLic1From || ""),
-      ret_lic_1_valid_to: form.retNA ? "" : (form.retLic1To || ""),
-      ret_lic_2_no: form.retNA ? "" : (form.retLic2 || ""),
-      ret_lic_2_valid_from: form.retNA ? "" : (form.retLic2From || ""),
-      ret_lic_2_valid_to: form.retNA ? "" : (form.retLic2To || ""),
+      ret_lic_1_no: isVisible("Retail Lic.1") && !form.retNA ? (form.retLic1 || null) : null,
+      ret_lic_1_valid_from: isVisible("Retail Lic.1 Valid From") && !form.retNA ? (form.retLic1From || null) : null,
+      ret_lic_1_valid_to: isVisible("Retail Lic.1 Valid upto") && !form.retNA ? (form.retLic1To || null) : null,
+      ret_lic_2_no: isVisible("Retail Lic.2") && !form.retNA ? (form.retLic2 || null) : null,
+      ret_lic_2_valid_from: isVisible("Retail Lic.2 Valid From") && !form.retNA ? (form.retLic2From || null) : null,
+      ret_lic_2_valid_to: isVisible("Retail Lic.2 Valid upto") && !form.retNA ? (form.retLic2To || null) : null,
       customerLatitude: form.customerLatitude || 0,
       customerLongitude: form.customerLongitude || 0,
       brandSubCatID, brandFocus, brandRemainder, competitorBrands, prescribedBrands,
-      competitor_subcat_id: competitorRows.map((r) => r.subcat_id || 0),
-      competitor_prod_id: competitorRows.map((r) => r.pid || 0),
-      competitor_prod_qty: competitorRows.map((r) => r.prod_qty || 0),
-      competitor_comp_id1: competitorRows.map((r) => r.comp_id_1 || 0),
-      competitor_comp_qty1: competitorRows.map((r) => r.comp_id_1_qty || 0),
-      competitor_comp_id2: competitorRows.map((r) => r.comp_id_2 || 0),
-      competitor_comp_qty2: competitorRows.map((r) => r.comp_id_2_qty || 0),
-      competitor_comp_id3: competitorRows.map((r) => r.comp_id_3 || 0),
-      competitor_comp_qty3: competitorRows.map((r) => r.comp_id_3_qty || 0),
-      competitor_oth: competitorRows.map((r) => r.other_name || ""),
-      competitor_othqty: competitorRows.map((r) => r.oth_qty || 0),
+      competitor_subcat_id: isVisible("Competitor Mapping") ? competitorRows.map((r) => r.subcat_id || 0) : [],
+      competitor_prod_id: isVisible("Competitor Mapping") ? competitorRows.map((r) => r.pid || 0) : [],
+      competitor_prod_qty: isVisible("Competitor Mapping") ? competitorRows.map((r) => r.prod_qty || 0) : [],
+      competitor_comp_id1: isVisible("Competitor Mapping") ? competitorRows.map((r) => r.comp_id_1 || 0) : [],
+      competitor_comp_qty1: isVisible("Competitor Mapping") ? competitorRows.map((r) => r.comp_id_1_qty || 0) : [],
+      competitor_comp_id2: isVisible("Competitor Mapping") ? competitorRows.map((r) => r.comp_id_2 || 0) : [],
+      competitor_comp_qty2: isVisible("Competitor Mapping") ? competitorRows.map((r) => r.comp_id_2_qty || 0) : [],
+      competitor_comp_id3: isVisible("Competitor Mapping") ? competitorRows.map((r) => r.comp_id_3 || 0) : [],
+      competitor_comp_qty3: isVisible("Competitor Mapping") ? competitorRows.map((r) => r.comp_id_3_qty || 0) : [],
+      competitor_oth: isVisible("Competitor Mapping") ? competitorRows.map((r) => r.other_name || null) : [],
+      competitor_othqty: isVisible("Competitor Mapping") ? competitorRows.map((r) => r.oth_qty || 0) : [],
       customerClinic,
       _filteredClinics: sentClinics,
     };
@@ -782,7 +795,7 @@ function CreateCustomer() {
     setForm((f) => ({ ...f, sendSms: val }));
   };
   const handleEmailChange = (e) => {
-    const onlyText = e.target.value.replace(/^\s+/, "");
+    const onlyText = sanitizeText(e.target.value).replace(/^\s+/, "");
     setForm((f) => ({ ...f, email: onlyText, sendEmail: "0" }));
     clearErr("email");
   };
@@ -796,11 +809,11 @@ function CreateCustomer() {
     setForm((f) => ({ ...f, sendEmail: val }));
   };
 
-  const loadIfNeeded = async ({ key, state, setter, apiCall, valueKey = "id" }) => {
+  const loadIfNeeded = async ({ key, state, setter, apiCall, valueKey = "id", payload }) => {
     try {
       if (!fieldConfig[key]?.show) return;
       if (state.length > 0) return;
-      const res = await api.post(apiCall);
+      const res = await api.post(apiCall, payload);
       setter((res.data.data || []).map((i) => ({ ...i, [valueKey]: String(i[valueKey]) })));
     } catch (err) { console.error(key, err); }
   };
@@ -822,7 +835,7 @@ function CreateCustomer() {
 
   useEffect(() => {
     if (potentialityOptions.length > 0 && (!form.loyalty || form.loyalty === "") && isCreateMode) {
-      const defaultLoyalty = form.cusType === "2" ? "4" : String(potentialityOptions[0].id);
+      const defaultLoyalty = String(potentialityOptions[0].id);
       setForm((prev) => ({ ...prev, loyalty: defaultLoyalty }));
     }
   }, [potentialityOptions, form.cusType]);
@@ -837,11 +850,14 @@ function CreateCustomer() {
     if (currencyOptions.length === 1 && (!form.currency || form.currency === "0") && isCreateMode) {
       setForm((prev) => ({ ...prev, currency: String(currencyOptions[0].id) }));
     }
-  }, [currencyOptions]);
+  }, [currencyOptions, form.cusType]);
 
   useEffect(() => {
     if (retailTypeOptions.length > 0 && isCreateMode) {
-      setForm((prev) => ({ ...prev, retailerType: String(retailTypeOptions[0].id) }));
+      setForm((prev) => ({
+        ...prev,
+        retailerType: retailTypeOptions.some((o) => String(o.id) === "1") ? "1" : String(retailTypeOptions[0].id),
+      }));
       clearErr("retailerType");
     }
   }, [retailTypeOptions, form.cusType]);
@@ -855,10 +871,12 @@ function CreateCustomer() {
     } catch (err) { console.error(err); }
   };
 
+  // Hospitals are NOT fetched here anymore. They are loaded only from
+  // /getClinicBeat when the rep / account owner changes (see handleRepChange)
+  // and when loading saved data in edit mode.
   const loadStaticDropdowns = async () => {
     try {
-      const [hospRes, pharRes] = await Promise.all([api.post("/getCusData"), api.post("/getPharmaData")]);
-      setHospitalOptions((hospRes.data.data || []).map((i) => ({ ...i, id: String(i.id) })));
+      const pharRes = await api.post("/getPharmaData");
       setPharmacyOptions((pharRes.data.data || []).map((i) => ({ ...i, id: String(i.id) })));
     } catch (err) { console.error(err); }
   };
@@ -891,22 +909,36 @@ function CreateCustomer() {
     fetchRepIncharge();
   }, []);
 
+  // Account type changed: reset every field back to its defaults
   const handleAccTypeChange = (val) => {
-    setForm((f) => ({
-      ...f, cusType: val,
-      gender: "1", agegroup: "1", pharmaType: 1, practiceType: "",
-      potentiality: "1", loyalty: "", loyaltyType: "", frequency: "",
-      retailerType: "1", dobNA: true, anniversaryNA: true,
-    }));
-    clearErr("cusType");
+    // full reset: keep only the new type and the auto-generated customer code
+    setForm((f) => ({ ...INITIAL_FORM, cusType: val, cusCode: f.cusCode }));
+
+    setFieldErrors({});
+    setOpenSections({});
+    setExpandedClinics({});
+    setClinics([{ ...DEFAULT_CLINIC }]);
+
+    // location tagging
+    setLocationTagged(false);
+    setSelectedLocation({ latitude: "0", longitude: "0" });
+
+    // brands / competitor mapping (keep the brand list, clear the values)
+    setCompetitorRows([]);
+    setSelectedBrand(null);
+    setBrandData((prev) => prev.map((b) => ({ ...b, focus: 0, reminder: 0, compCount: 0 })));
+    setBrandsPrescribed((prev) => prev.map((b) => ({ ...b, prescribed: 0 })));
+
+    // options that depend on the account type are reloaded by the loadIfNeeded effect
     setGenderOptions([]); setAgeOptions([]);
     setPharmaOptions([]);
     setPotentialityOptions([]);
-    setRepInchargeOptions([]); setRepPOSOptions([]);
-    setClinics([{ ...DEFAULT_CLINIC }]);
+    setHospitalOptions([]);
+    setRepInchargeOptions([]); setRepPOSOptions([]); setDistributorOptions([]);
+
     loadDynamicForm(val);
     fetchAccountOwner();
-    fetchRepIncharge();
+    fetchRepIncharge(val);
   };
 
   useEffect(() => {
@@ -943,8 +975,10 @@ function CreateCustomer() {
 
     setClinics((prev) => prev.map((c) => ({
       ...c, repIncharge: "0", repInchargePOS: "0", beat: "", beatOptions: [], stkId: "0",
+      hospitalAttached: "0", pharmacyAttached: "0", pharmacistName: "",
     })));
     setRepInchargeOptions([]); setRepPOSOptions([]); setDistributorOptions([]);
+    setHospitalOptions([]);
 
     try {
       const [repRes, , distRes] = await Promise.all([
@@ -958,10 +992,8 @@ function CreateCustomer() {
     } catch (err) { console.error(err); }
   };
 
-  // Re-runs when the field config OR the account type changes, so options
-  // (e.g. Chain Name) are loaded even if the first config hid the field.
   useEffect(() => {
-    loadIfNeeded({ key: "Type", state: retailTypeOptions, setter: setRetailTypeOptions, apiCall: "/getRetailtype" });
+    loadIfNeeded({ key: "Type", state: retailTypeOptions, setter: setRetailTypeOptions, apiCall: "/getRetailtype", payload: { cusType: "2" } });
     loadIfNeeded({ key: "Retailer Type", state: pharmaOptions, setter: setPharmaOptions, apiCall: "/getPharmaType" });
     loadIfNeeded({ key: "Practice Type/Speciality", state: practiseType, setter: setpractiseType, apiCall: "/practiceType" });
     loadIfNeeded({ key: "Marketing Tools", state: marketingOptions, setter: setMarketingOptions, apiCall: "/getMarketingTool" });
@@ -998,7 +1030,7 @@ function CreateCustomer() {
     if (adoptionOptions.length > 0 && (!form.adoption || form.adoption === "") && isCreateMode) {
       setForm((prev) => ({ ...prev, adoption: String(adoptionOptions[0].id) }));
     }
-  }, [adoptionOptions]);
+  }, [adoptionOptions, form.cusType]);
 
   useEffect(() => {
     if (loyaltyTypeOptions.length > 0 && (!form.loyaltyType || form.loyaltyType === "") && isCreateMode) {
@@ -1022,16 +1054,22 @@ function CreateCustomer() {
     setFieldErrors((prev) => ({ ...prev, [`owner_${idx}`]: "", [`stkId_${idx}`]: "", [`beat_${idx}`]: "" }));
     setClinics((prev) => prev.map((c, i) => (i !== idx ? c : {
       ...c, [repField]: repId, stkId: "0", beat: "", beatOptions: [],
+      hospitalAttached: "0", pharmacyAttached: "0", pharmacistName: "",
     })));
     setPharmacyOptions([]);
+    setHospitalOptions([]);
 
     if (!repId || repId === "0") return;
 
     try {
-      const beatRes = await api.post("/getClinicBeat", { repInchargeId: repId });
+      const beatRes = await api.post("/getClinicBeat", {
+        repInchargeId: repId,
+        reg_id: form.region,
+      });
       const d = beatRes.data.data || {};
       const mapIds = (arr) => (Array.isArray(arr) ? arr : []).map((i) => ({ ...i, id: String(i.id) }));
       setPharmacyOptions(mapIds(d.pharmacies));
+      setHospitalOptions(mapIds(d.hospitals));
       setClinics((prev) => prev.map((c, i) => (i === idx ? { ...c, beatOptions: mapIds(d.beats), beat: "" } : c)));
     } catch (err) { console.error(err); }
   };
@@ -1043,9 +1081,10 @@ function CreateCustomer() {
     } catch (err) { console.log("fetch account owner error", err); }
   };
 
-  const fetchRepIncharge = async () => {
+  // `type` lets handleAccTypeChange pass the NEW type (form.cusType is still the old one at that point)
+  const fetchRepIncharge = async (type = form.cusType) => {
     try {
-      const response = await api.post("/getRepUser", { regId: 0, requestType: form.cusType });
+      const response = await api.post("/getRepUser", { regId: 0, requestType: type });
       setRepInchargeOptions(Array.isArray(response.data.data) ? response.data.data : []);
     } catch (err) { console.log("fetch rep incharge error", err); }
   };
@@ -1138,6 +1177,7 @@ function CreateCustomer() {
     setPendingRequest(null);
     setFieldErrors({});
     setRepInchargeOptions([]); setRepPOSOptions([]); setDistributorOptions([]);
+    setHospitalOptions([]);
 
     if (!decodedID || decodedID === "0") {
       setEditDataLoading(false);
@@ -1342,11 +1382,15 @@ function CreateCustomer() {
               let beatOptions = [];
               if (c.user_id) {
                 try {
-                  const beatRes = await api.post("/getClinicBeat", { repInchargeId: c.user_id });
+                  const beatRes = await api.post("/getClinicBeat", {
+                    repInchargeId: c.user_id,
+                    reg_id: String(d.reg_id || "0"),
+                  });
                   const bd = beatRes.data.data || {};
                   beatOptions = (Array.isArray(bd.beats) ? bd.beats : []).map((i) => ({ ...i, id: String(i.id) }));
                   if (idx === 0) {
                     setPharmacyOptions((Array.isArray(bd.pharmacies) ? bd.pharmacies : []).map((i) => ({ ...i, id: String(i.id) })));
+                    setHospitalOptions((Array.isArray(bd.hospitals) ? bd.hospitals : []).map((i) => ({ ...i, id: String(i.id) })));
                   }
                 } catch (e) { console.error("beat load error", e); }
               }
@@ -1376,7 +1420,6 @@ function CreateCustomer() {
                 shipCityId: String(c.ship_city_id || "0"),
                 shipPincode: String(c.ship_pincode || ""),
                 stkId: String(c.stk_id || "0"),
-                // chain_id may live on the clinic row (c) or on the customer/temp row (d)
                 phChain: String(c.chain_id || c.ph_chain || (idx === 0 ? d.chain_id : 0) || "0"),
                 hospitalAttached: String(c.hospital_id || "0"),
                 pharmacyAttached: String(c.pharmacy_id || "0"),
@@ -1428,8 +1471,6 @@ function CreateCustomer() {
     }
     clearErr(errKey(f, idx));
   };
-
-  console.log("Registry label Which passes", REGISTRY);
 
   const renderField = (label, idx = 0) => {
     const f = REGISTRY[label];
@@ -1484,7 +1525,9 @@ function CreateCustomer() {
             sx={f.readOnly ? greyBg : disabledBgSx}
             value={value}
             onChange={(e) => {
-              let v = f.digits ? e.target.value.replace(/\D/g, "") : e.target.value.replace(/^\s+/, "");
+              let v = f.digits
+                ? e.target.value.replace(/\D/g, "")
+                : sanitizeText(e.target.value).replace(/^\s+/, "");
               if (f.max) v = v.slice(0, f.max);
               change(f, idx, v);
             }}
@@ -1504,9 +1547,6 @@ function CreateCustomer() {
           : [...(f.pre ? [f.pre] : []), ...(optionSets[f.opts] || [])];
         const lockedOnEdit = f.sp === "cusType" && !isCreateMode;
 
-        // Type-safe value: compare as strings so 186 and "186" both match.
-        // If the options aren't loaded yet (or nothing matches), fall back to
-        // the default so the Select never gets an out-of-range value.
         const optionValueKey = f.vk || "id";
         const rawVal = String(value ?? "");
         const hasMatch = options.some((o) => String(o?.[optionValueKey]) === rawVal);
@@ -1521,8 +1561,6 @@ function CreateCustomer() {
               const v = String(e.target.value);
               if (f.sp === "cusType") return handleAccTypeChange(v);
               if (f.sp === "region") return handleRegionChange(v);
-              // Pharmacy Attached: also keep the selected pharmacy's name on the
-              // clinic so it can be saved as pharma_name.
               if (f.key === "pharmacyAttached") {
                 const sel = options.find((o) => String(o?.[optionValueKey]) === v);
                 updateClinic(idx, "pharmacistName", v === "0" ? "" : (sel?.name || ""));
@@ -1666,7 +1704,7 @@ function CreateCustomer() {
             value={cityOptions.find((x) => String(x.id) === String(clinic[f.idKey])) || null}
             inputValue={clinic[f.key] || ""}
             onInputChange={(e, val, reason) => {
-              if (reason === "input") setCity((val || "").replace(/^\s+/, ""), "0");
+              if (reason === "input") setCity(sanitizeText(val).replace(/^\s+/, ""), "0");
               else if (reason === "clear") { upd(idx, f.key, ""); upd(idx, f.idKey, "0"); }
             }}
             onChange={(e, val) => {
@@ -1931,9 +1969,7 @@ function CreateCustomer() {
       <div key={s.id} style={{ marginBottom: s.id === lastSectionId ? "10%" : "3%" }}>
         <Box sx={accContainer}>
           {list.map((clinic, idx) => {
-            const tokens = idx === 0
-              ? [...ownTokens, ...formTokens].sort((a, b) => ordOf(a) - ordOf(b))
-              : [...ownTokens];
+            const tokens = [...ownTokens, ...formTokens].sort((a, b) => ordOf(a) - ordOf(b));
 
             const accKey = `${s.id}-${clinic._key ?? idx}`;
             const isExpanded = expandedClinics[accKey] !== false;
@@ -1966,7 +2002,6 @@ function CreateCustomer() {
                     }
                     sx={{
                       borderTop: "4px solid #2196f3",
-                      // keep the Add icon from rotating; other contacts rotate normally
                       ...(showAdd && {
                         "& .MuiAccordionSummary-expandIconWrapper.Mui-expanded": { transform: "none" },
                       }),
@@ -2052,7 +2087,7 @@ function CreateCustomer() {
                   {getPendingRequestName(pendingRequest.request_type)} Request is pending for this account ! Waiting for Approval..
                 </Box>
               ) : (
-                delFlag === 0 && [0, 2, 1].includes(Number(accStat)) && (
+                delFlag === 0 && [0, 2, 1].includes(Number(accStat)) && Number(ruleAddAccount)=== 0 && (
                   <Button
                     variant="contained"
                     disabled={isUpdateDisabled() || submitting || editDataLoading}
@@ -2066,7 +2101,7 @@ function CreateCustomer() {
             </>
           )}
 
-          {!decodedID && [0, 1, 2].includes(Number(accStat)) && (
+          {!decodedID && [0, 1, 2].includes(Number(accStat)) && Number(ruleAddAccount)=== 0 && (
             <Button
               variant="contained" onClick={onAddClick} disabled={submitting}
               startIcon={submitting ? <CircularProgress size={16} color="inherit" /> : null}
