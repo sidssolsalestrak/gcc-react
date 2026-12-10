@@ -183,6 +183,26 @@ const REGISTRY = {
   },
 };
 
+// Valid From / Valid To pairs. `name` is used in the error message,
+// `toLabel` is the REGISTRY label of the "Valid To" field (used for visibility checks).
+const DATE_RANGES = [
+  { from: "dl1From",     to: "dl1To",     name: "DL1",          na: "dlNA",  toLabel: "DL.1 Valid upto" },
+  { from: "dl2From",     to: "dl2To",     name: "DL2",          na: "dlNA",  toLabel: "DL.2 Valid upto" },
+  { from: "retLic1From", to: "retLic1To", name: "Retail Lic.1", na: "retNA", toLabel: "Retail Lic.1 Valid upto" },
+  { from: "retLic2From", to: "retLic2To", name: "Retail Lic.2", na: "retNA", toLabel: "Retail Lic.2 Valid upto" },
+];
+
+// Returns an error message when "To" is not after "From" (same day is rejected), else "".
+const dateRangeError = (fm, r) => {
+  if (fm[r.na]) return "";
+  const from = fm[r.from];
+  const to = fm[r.to];
+  if (!from || !to) return "";
+  return dayjs(to).isAfter(dayjs(from), "day")
+    ? ""
+    : `${r.name} Valid To Date should be greater than ${r.name} Valid From Date`;
+};
+
 const errKey = (f, idx) => (f.scope === "clinic" && !(f.idx0form && idx === 0) ? `${f.key}_${idx}` : f.key);
 const isFile = (v) => typeof File !== "undefined" && v instanceof File;
 const FILE_UPLOADS = [
@@ -475,6 +495,13 @@ function CreateCustomer() {
         if (no && no.length !== 10) errs[`contactNo_${i}`] = "Please enter valid 10-digit Contact No";
       });
     }
+
+    // Valid From / Valid To date range checks (DL1, DL2, Retail Lic.1, Retail Lic.2)
+    DATE_RANGES.forEach((r) => {
+      if (!isVisible(r.toLabel)) return;
+      const msg = dateRangeError(form, r);
+      if (msg) errs[r.to] = msg;
+    });
 
     const ownerField = form.cusType === "2" ? "repInchargePOS" : "repIncharge";
     clinics.forEach((cl, i) => {
@@ -1047,6 +1074,13 @@ function CreateCustomer() {
         showAlert.error(
           `${isPos ? "Account Owner (KAM)" : "Rep Incharge"} is already selected in Contact Info ${dupIdx + 1}. Please select a different one!`
         );
+
+        setClinics((prev) => prev.map((c, i) => (i !== idx ? c : {
+          ...c, [repField]: "0", stkId: "0", beat: "", beatOptions: [],
+          hospitalAttached: "0", pharmacyAttached: "0", pharmacistName: "",
+          _ownerKey: (c._ownerKey || 0) + 1,   // forces the owner Autocomplete to remount
+        })));
+        setFieldErrors((prev) => ({ ...prev, [`stkId_${idx}`]: "", [`beat_${idx}`]: "" }));
         return;
       }
     }
@@ -1606,7 +1640,18 @@ function CreateCustomer() {
               <DatePicker
                 label={lbl}
                 value={value ? dayjs(value) : null}
-                onChange={(nv) => change(f, idx, nv && nv.isValid() ? nv.format("YYYY-MM-DD") : "")}
+                onChange={(nv) => {
+                  const val = nv && nv.isValid() ? nv.format("YYYY-MM-DD") : "";
+                  change(f, idx, val);
+
+                  // live Valid From / Valid To check
+                  const r = DATE_RANGES.find((x) => x.from === f.key || x.to === f.key);
+                  if (r) {
+                    const next = { ...form, [f.key]: val };
+                    const msg = dateRangeError(next, r);
+                    setFieldErrors((p) => ({ ...p, [r.to]: msg }));
+                  }
+                }}
                 format="DD MMM YYYY"
                 disabled={naAny}
                 slotProps={{
