@@ -209,7 +209,7 @@ function AccountTransfer() {
     const fetchFromListTransfer = async (zoneId) => {
         if (!zoneId) return
         try {
-            let payload = { from_user_id: '', regId: zoneId }
+            let payload = { from_user_id: '', zoneId: zoneId }
             let response = await api.post('/getUserListTransfer', payload)
             let fromListRes = Array.isArray(response.data.data) ? response.data.data : []
             setAllFromTransferList(fromListRes)
@@ -222,7 +222,7 @@ function AccountTransfer() {
     const fetchToListTransfer = async (zone_id, from_id) => {
         if (!zone_id || !from_id) return
         try {
-            let payload = { from_user_id: from_id, regId: zone_id }
+            let payload = { from_user_id: from_id, zoneId: zone_id }
             let response = await api.post('/getUserListTransfer', payload)
             let toTransferRes = Array.isArray(response.data.data) ? response.data.data : []
             setAllToTransferList(toTransferRes)
