@@ -4,10 +4,12 @@ import {
     Box,
     Grid,
     FormControl,
+    FormHelperText,
     InputLabel,
     Select,
     MenuItem,
     Button,
+    IconButton,
     Radio,
     TextField,
     Typography,
@@ -17,6 +19,8 @@ import {
     DialogActions,
     CircularProgress
 } from "@mui/material";
+import CloudUploadIcon from "@mui/icons-material/CloudUpload";
+import CloseIcon from "@mui/icons-material/Close";
 import { FaEdit, FaTrash, FaEye } from "react-icons/fa";
 import { jwtDecode } from "jwt-decode";
 import api from "../../services/api";
@@ -30,11 +34,34 @@ import { downloadFile } from "../../utils/downloadFile";
 const FILE_FOLDER = `${process.env.REACT_APP_AWS_FOLDER_NAME}/assets/download`;
 
 const emptyMapForm = { map_id: 0, cat: 0, sub: 0, rep: 0, sort: -1 };
+const emptyMapErrors = { cat: "", sub: "" };
 
 const UPLOAD_SUB_IMG_URL = "/uploadDetSubImage";
 const DELETE_SUB_URL = "/deleteDetSub";
 
-// turns a stored path / url into a directly loadable url (no api call)
+const ALLOWED_EXT = {
+    1: { exts: ["zip"], msg: "Only .zip files are allowed." },
+    2: { exts: ["pdf"], msg: "Only .pdf files are allowed." },
+    3: { exts: ["jpg", "jpeg", "png"], msg: "Only Image files are allowed." }
+};
+
+const ACCEPT_MAP = { 1: ".zip", 2: ".pdf", 3: ".jpg,.jpeg,.png" };
+
+const validateUploadFile = (file, docTypeId) => {
+    const fileName = file.name;
+    const dot = fileName.lastIndexOf(".");
+    const fileExt = dot >= 0 ? fileName.slice(dot + 1).toLowerCase() : "";
+    const baseName = dot >= 0 ? fileName.slice(0, dot) : fileName;
+
+    const rule = ALLOWED_EXT[Number(docTypeId)];
+    if (rule && !rule.exts.includes(fileExt)) return rule.msg;
+
+    if (!/^[0-9A-Za-z_-]+$/.test(baseName)) {
+        return "Filename must contain only Alphabets & Hyphen (-) (No numbers or Symbols).";
+    }
+    return "";
+};
+
 const resolveFileUrl = (path) => {
     const value = String(path || "").trim();
     if (!value) return "";
@@ -58,7 +85,7 @@ function SubPreviewImage({ src, name, stamp }) {
     return <img src={finalUrl} alt={name} style={{ height: 50 }} onError={() => setFailed(true)} />;
 }
 
-function AddNewDetailing() {
+function AddNewDetailingMRT() {
     const location = useLocation();
     const navigate = useNavigate();
     const params = useParams();
@@ -75,8 +102,10 @@ function AddNewDetailing() {
         decodedId = 0;
     }
 
-    // makes sure the auto preview (coming from the edetailing page) opens only once
     const previewTriggered = useRef(false);
+
+    const fileInputRef = useRef(null);
+    const [fileError, setFileError] = useState("");
 
     const [userType, setUserType] = useState(null);
     const [doctypeoptions, setDoctypeOptions] = useState([]);
@@ -105,6 +134,7 @@ function AddNewDetailing() {
     const [mapSortOptions, setMapSortOptions] = useState([]);
     const [mapEditOrd, setMapEditOrd] = useState(null);
     const [mapForm, setMapForm] = useState(emptyMapForm);
+    const [mapErrors, setMapErrors] = useState(emptyMapErrors);
 
     const [subList, setSubList] = useState([]);
     const [subLoading, setSubLoading] = useState(false);
@@ -115,9 +145,8 @@ function AddNewDetailing() {
     const [subImgFile, setSubImgFile] = useState(null);
     const [storedFolder, setStoredFolder] = useState("");
     const [imgStamp, setImgStamp] = useState(0);
-    const [selectedPages, setSelectedPages] = useState({}); // { [folder_name]: tempPageId }
+    const [selectedPages, setSelectedPages] = useState({});
 
-    // one row per sub folder, with all its html files inside
     const pageGroups = useMemo(() => {
         const map = new Map();
         tempPages.forEach((p) => {
@@ -136,7 +165,6 @@ function AddNewDetailing() {
         return Array.from(map.values());
     }, [tempPages]);
 
-    // first file is selected by default; keep the user's choice if it is still valid
     useEffect(() => {
         setSelectedPages((prev) => {
             const next = {};
@@ -178,11 +206,47 @@ function AddNewDetailing() {
 
     const handleChange = (e) => {
         const { name, value } = e.target;
-        setForm((prev) => ({ ...prev, [name]: value }));
+        setForm((prev) => ({
+            ...prev,
+            [name]: value,
+            ...(name === "type" ? { file: null } : {})
+        }));
+        setErrors((prev) => ({ ...prev, [name]: "" }));
+        if (name === "type") {
+            if (fileInputRef.current) fileInputRef.current.value = "";
+            setFileError("");
+        }
+    };
+
+    const resetFileInput = () => {
+        if (fileInputRef.current) fileInputRef.current.value = "";
+        setForm((prev) => ({ ...prev, file: null }));
     };
 
     const handleFileChange = (e) => {
-        setForm((prev) => ({ ...prev, file: e.target.files[0] || null }));
+        setFileError("");
+
+        const file = e.target.files[0];
+        if (!file) {
+            setForm((prev) => ({ ...prev, file: null }));
+            return;
+        }
+
+        if (!form.type || Number(form.type) === 0) {
+            toast.warning ? toast.warning("Please Select Document Type") : toast.error("Please Select Document Type");
+            resetFileInput();
+            return;
+        }
+
+        const err = validateUploadFile(file, form.type);
+        if (err) {
+            setFileError(err);
+            resetFileInput();
+            return;
+        }
+
+        setErrors((prev) => ({ ...prev, file: "" }));
+        setForm((prev) => ({ ...prev, file }));
     };
 
     useEffect(() => {
@@ -196,7 +260,6 @@ function AddNewDetailing() {
         if (decodedId > 0) fetchEditData();
     }, [decodedId, location.pathname]);
 
-    // reset the "already auto-previewed" flag when a different detailing is opened
     useEffect(() => {
         previewTriggered.current = false;
     }, [decodedId]);
@@ -261,9 +324,11 @@ function AddNewDetailing() {
 
     const fetchEditData = async () => {
         try {
-            const response = await api.post("/getdoc_type_det", { id: isMrt ? 1 : 0, doc_type_id: 0 });
+            const response = await api.post("/doctypedetbyId", { id: decodedId, doc_type_id: 0 });
             const rows = Array.isArray(response.data.data) ? response.data.data : [];
             const row = rows.find((val) => Number(val.det_id) === decodedId);
+            console.log("detail by id")
+            console.log("row from api:", row, "| file_path:", row?.file_path, "| file_name:", row?.file_name);
             if (!row) {
                 toast.error("Detailing not found");
                 return;
@@ -343,11 +408,9 @@ function AddNewDetailing() {
         let url = "";
 
         if (form.file) {
-            // newly selected file: preview locally
             name = form.file.name;
             url = URL.createObjectURL(form.file);
         } else if (hiddenZip) {
-            // stored file: open its url directly
             const rawName = String(hiddenZip).split("?")[0].split("/").pop() || "file";
             try {
                 name = decodeURIComponent(rawName);
@@ -392,6 +455,7 @@ function AddNewDetailing() {
     };
 
     const closePageView = () => {
+        if (pageViewUrl.startsWith("blob:")) URL.revokeObjectURL(pageViewUrl);
         setPageViewOpen(false);
         setPageViewUrl("");
     };
@@ -428,7 +492,7 @@ function AddNewDetailing() {
             if (response.data.status === 200) {
                 toast.success(response.data.message);
                 if (decodedId > 0) {
-                     
+
                 } else if (response.data.id) {
                     navigate(`${formPath}/${btoa(String(response.data.id))}`, {
                         replace: true,
@@ -448,12 +512,17 @@ function AddNewDetailing() {
 
     const handleSubmit = () => {
         const newErrors = {};
-        if (form.region.length === 0) newErrors.region = "Please select region";
-        setErrors(newErrors);
-
         const fileMissing = decodedId > 0 ? !form.file && !hiddenZip : !form.file;
 
-        if (!form.type || !form.title.trim() || !form.team || fileMissing || Object.keys(newErrors).length > 0) {
+        if (!form.type) newErrors.type = "Please select document type";
+        if (!form.Buisnessunit) newErrors.Buisnessunit = "Please select business unit";
+        if (!form.title.trim()) newErrors.title = "Please enter title";
+        if (form.region.length === 0) newErrors.region = "Please select region";
+        if (!form.team) newErrors.team = "Please select team";
+        if (fileMissing) newErrors.file = "Please choose a file";
+        setErrors(newErrors);
+
+        if (Object.keys(newErrors).length > 0) {
             toast.error("Please fill all required fields");
             return;
         }
@@ -519,6 +588,7 @@ function AddNewDetailing() {
 
     const handleMapview = async () => {
         setMapForm(emptyMapForm);
+        setMapErrors(emptyMapErrors);
         setMapEditOrd(null);
         setMapViewData([]);
         setMapOpen(true);
@@ -545,10 +615,12 @@ function AddNewDetailing() {
     const handleCloseMap = () => {
         setMapOpen(false);
         setMapForm(emptyMapForm);
+        setMapErrors(emptyMapErrors);
         setMapEditOrd(null);
     };
 
     const handleMapEdit = (row) => {
+        setMapErrors(emptyMapErrors);
         setMapEditOrd(row.ord_id !== null && row.ord_id !== undefined ? row.ord_id : null);
         setMapForm({
             map_id: Number(row.map_id) || 0,
@@ -560,7 +632,12 @@ function AddNewDetailing() {
     };
 
     const handleMapSave = () => {
-        if (Number(mapForm.cat) === 0 || Number(mapForm.sub) === 0) {
+        const newErrors = { cat: "", sub: "" };
+        if (Number(mapForm.cat) === 0) newErrors.cat = "Please select document category";
+        if (Number(mapForm.sub) === 0) newErrors.sub = "Please select document sub category";
+        setMapErrors(newErrors);
+
+        if (newErrors.cat || newErrors.sub) {
             toast.error("Please fill all required fields");
             return;
         }
@@ -588,6 +665,7 @@ function AddNewDetailing() {
                     if (response.data.status === 200) {
                         toast.success("Mapped Successfuly");
                         setMapForm(emptyMapForm);
+                        setMapErrors(emptyMapErrors);
                         setMapEditOrd(null);
                         await loadMapRows();
                     } else {
@@ -620,6 +698,7 @@ function AddNewDetailing() {
                     if (response.data.status === 200) {
                         toast.success("Deleted Successfuly");
                         setMapForm(emptyMapForm);
+                        setMapErrors(emptyMapErrors);
                         setMapEditOrd(null);
                         await loadMapRows();
                     } else {
@@ -831,6 +910,35 @@ function AddNewDetailing() {
         }
     };
 
+    const viewFromServer = async () => {
+        try {
+            setModifyLoading(true);
+            const response = await api.post(
+                "/viewDetailingFile",
+                { id: decodedId },
+                { responseType: "blob" }
+            );
+            const blob = response.data;
+
+            if (blob.type && blob.type.includes("application/json")) {
+                const err = JSON.parse(await blob.text());
+                toast.error(err.message || "Unable to View");
+                return;
+            }
+
+            const mime = blob.type || "";
+            setPreviewName(storedPdfName || form.title || "Preview");
+            setPreviewType(mime.includes("pdf") ? "pdf" : mime.startsWith("image/") ? "image" : "other");
+            setPreviewUrl(URL.createObjectURL(blob));
+            setPreviewOpen(true);
+        } catch (err) {
+            console.log("view file err", err);
+            toast.error("Unable to View. Please Contact Admin!!");
+        } finally {
+            setModifyLoading(false);
+        }
+    };
+
     const showSubDeleteConfirmation = (row) => {
         setConfirmationDialog((prev) => ({
             ...prev,
@@ -897,49 +1005,67 @@ function AddNewDetailing() {
         }
     ];
 
-    const storedFileName = hiddenZip ? hiddenZip.split("/").pop() : "";
-    const canViewPage =
-        Number(form.type) === 1 && decodedId > 0 && !form.file && !!storedFolder && !!storedPdfName;
+    const storedFileName = (() => {
+        if (!hiddenZip) return "";
+        console.log("hiddenzip name",hiddenZip)
+        const last = String(hiddenZip)
+            .split("?")[0]
+            .split(/[\\/]/)
+            .filter(Boolean)
+            .pop() || "";
+        try {
+            return decodeURIComponent(last);
+        } catch (err) {
+            return last;
+        }
+    })();
+    console.log("stored file name pases",storedFileName)
+
     const canPreview =
-        canViewPage ||
-        (Number(form.type) !== 1 && (!!form.file || (decodedId > 0 && !!hiddenZip)));
+        Number(form.type) === 1
+            ? decodedId > 0 && !form.file && subList.length > 0
+            : !!form.file || (decodedId > 0 && !!hiddenZip);
 
     const handleViewDetailing = () => {
+        console.log("form type pases", form.type);
         if (Number(form.type) === 1) {
-            setPageViewTitle(form.title || "Preview");
-            setPageViewUrl(buildPageUrl(storedFolder, storedPdfName));
-            setPageViewOpen(true);
-        } else {
+            if (subList.length === 0) {
+                toast.error("No pages available to preview");
+                return;
+            }
+            openPageView(subList[0]);
+        } else if (form.file) {
             handlePreview();
+        } else {
+            viewFromServer();
         }
     };
 
-    // Auto-open the preview when opened from the edetailing page
-// (new tab with ?preview=1, or navigate with state { openPreview: true })
-const wantsPreview =
-    !!location.state?.openPreview ||
-    new URLSearchParams(location.search).get("preview") === "1";
+    const wantsPreview =
+        !!location.state?.openPreview ||
+        new URLSearchParams(location.search).get("preview") === "1";
 
-useEffect(() => {
-    if (!wantsPreview || decodedId <= 0) return;
-    if (previewTriggered.current) return;
+    useEffect(() => {
+        if (!wantsPreview || decodedId <= 0) return;
+        if (previewTriggered.current) return;
 
-    // wait until fetchEditData has filled the form
-    if (Number(form.type) === 0) return;
+        if (Number(form.type) === 0) return;
 
-    // zip / HTML type needs folder + file name before it can be viewed
-    if (Number(form.type) === 1 && (!storedFolder || !storedPdfName)) return;
+        if (Number(form.type) === 1) {
+            if (subList.length === 0) return;
+        } else if (!hiddenZip) {
+            return;
+        }
 
-    previewTriggered.current = true;
-    handleViewDetailing();
+        previewTriggered.current = true;
+        handleViewDetailing();
 
-    // clear the flag so refresh / back does not reopen the preview
-    navigate(location.pathname, { replace: true, state: null });
-}, [wantsPreview, decodedId, form.type, storedFolder, storedPdfName]);
+        navigate(location.pathname, { replace: true, state: null });
+    }, [wantsPreview, decodedId, form.type, hiddenZip, subList]);
 
-    // HTML detailing with extracted pages waiting to be added: show only that section.
-    // Once they are added (no temp pages left) the form + "Detailing Preview Images" show together.
     const previewOnly = Number(form.type) === 1 && decodedId > 0 && tempPages.length > 0;
+
+    console.log("page view url pases",pageViewUrl)
 
     return (
         <Layout
@@ -970,11 +1096,11 @@ useEffect(() => {
                     }}
                 >
                     <Grid size={{ xs: 12, md: 3, lg: 3 }}>
-                        <FormControl fullWidth size="small">
-                            <InputLabel id="typelab">Type</InputLabel>
+                        <FormControl fullWidth size="small" error={Boolean(errors.type)}>
+                            <InputLabel id="typelab">Type *</InputLabel>
                             <Select
                                 labelId="typelab"
-                                label="Type"
+                                label="Type *"
                                 name="type"
                                 value={form.type}
                                 onChange={handleChange}
@@ -985,15 +1111,16 @@ useEffect(() => {
                                     <MenuItem value={val.id} key={val.id}>{val.doc_name}</MenuItem>
                                 ))}
                             </Select>
+                            {errors.type && <FormHelperText>{errors.type}</FormHelperText>}
                         </FormControl>
                     </Grid>
 
                     <Grid size={{ xs: 12, md: 3, lg: 3 }}>
-                        <FormControl fullWidth size="small">
-                            <InputLabel id="buLabel">Business Unit</InputLabel>
+                        <FormControl fullWidth size="small" error={Boolean(errors.Buisnessunit)}>
+                            <InputLabel id="buLabel">Business Unit *</InputLabel>
                             <Select
                                 labelId="buLabel"
-                                label="Business Unit"
+                                label="Business Unit *"
                                 name="Buisnessunit"
                                 value={form.Buisnessunit}
                                 onChange={handleChange}
@@ -1004,6 +1131,7 @@ useEffect(() => {
                                     <MenuItem value={val.id} key={val.id}>{val.bu_name}</MenuItem>
                                 ))}
                             </Select>
+                            {errors.Buisnessunit && <FormHelperText>{errors.Buisnessunit}</FormHelperText>}
                         </FormControl>
                     </Grid>
 
@@ -1029,11 +1157,13 @@ useEffect(() => {
                     <Grid size={{ xs: 12, md: 3, lg: 3 }}>
                         <TextField
                             fullWidth
-                            label="Title"
+                            label="Title *"
                             size="small"
                             name="title"
                             value={form.title}
                             onChange={handleChange}
+                            error={Boolean(errors.title)}
+                            helperText={errors.title}
                         />
                     </Grid>
 
@@ -1060,11 +1190,11 @@ useEffect(() => {
                     </Grid>
 
                     <Grid size={{ xs: 12, md: 3, lg: 3 }}>
-                        <FormControl fullWidth size="small">
-                            <InputLabel id="team">Team</InputLabel>
+                        <FormControl fullWidth size="small" error={Boolean(errors.team)}>
+                            <InputLabel id="team">Team *</InputLabel>
                             <Select
                                 labelId="team"
-                                label="Team"
+                                label="Team *"
                                 name="team"
                                 value={form.team}
                                 onChange={handleChange}
@@ -1075,11 +1205,83 @@ useEffect(() => {
                                 <MenuItem value={2}>Key Account Manager</MenuItem>
                                 <MenuItem value={3}>Merchandiser</MenuItem>
                             </Select>
+                            {errors.team && <FormHelperText>{errors.team}</FormHelperText>}
                         </FormControl>
                     </Grid>
 
                     <Grid size={{ xs: 12, md: 3, lg: 3 }}>
-                        <input type="file" onChange={handleFileChange} />
+                        <Button
+                            component="label"
+                            role={undefined}
+                            variant="outlined"
+                            color={errors.file ? "error" : "primary"}
+                            tabIndex={-1}
+                            startIcon={<CloudUploadIcon />}
+                            sx={{
+                                width: "100%",
+                                maxWidth: 260,
+                                justifyContent: "flex-start",
+                                textTransform: "none",
+                                position: "relative",
+                                pr: form.file ? 4 : 2
+                            }}
+                        >
+                            <Box
+                                component="span"
+                                sx={{
+                                    overflow: "hidden",
+                                    textOverflow: "ellipsis",
+                                    whiteSpace: "nowrap",
+                                    display: "block",
+                                    maxWidth: "100%"
+                                }}
+                            >
+                                {form.file?.name || "Choose File"}
+                            </Box>
+                            <input
+                                ref={fileInputRef}
+                                type="file"
+                                accept={ACCEPT_MAP[Number(form.type)] || ""}
+                                onChange={handleFileChange}
+                                style={{
+                                    clip: "rect(0 0 0 0)",
+                                    clipPath: "inset(50%)",
+                                    height: 1,
+                                    overflow: "hidden",
+                                    position: "absolute",
+                                    bottom: 0,
+                                    left: 0,
+                                    whiteSpace: "nowrap",
+                                    width: 1
+                                }}
+                            />
+                            {form.file && (
+                                <IconButton
+                                    size="small"
+                                    onClick={(e) => {
+                                        e.preventDefault();
+                                        e.stopPropagation();
+                                        resetFileInput();
+                                        setFileError("");
+                                    }}
+                                    sx={{
+                                        position: "absolute",
+                                        right: 4,
+                                        top: "50%",
+                                        transform: "translateY(-50%)",
+                                        p: "2px",
+                                        color: "grey"
+                                    }}
+                                >
+                                    <CloseIcon sx={{ fontSize: 14 }} />
+                                </IconButton>
+                            )}
+                        </Button>
+                        {(fileError || errors.file) && (
+                            <Typography sx={{ color: "#d32f2f", fontSize: "9px", mt: 0.5 }}>
+                                {fileError || errors.file}
+                            </Typography>
+                        )}
                         <Box sx={{ display: "flex", gap: 1.5, mt: 1, alignItems: "center" }}>
                             {decodedId > 0 && storedFileName && (
                                 <Typography
@@ -1267,38 +1469,46 @@ useEffect(() => {
                 <DialogContent dividers>
                     <Grid container spacing={2} sx={{ mb: 2, mt: 0 }}>
                         <Grid size={{ xs: 12, md: 3 }}>
-                            <FormControl fullWidth size="small">
+                            <FormControl fullWidth size="small" error={Boolean(mapErrors.cat)}>
                                 <InputLabel id="mapcat">Document Category *</InputLabel>
                                 <Select
                                     labelId="mapcat"
                                     label="Document Category *"
                                     value={mapForm.cat}
-                                    onChange={(e) =>
-                                        setMapForm((prev) => ({ ...prev, cat: e.target.value, sub: 0, sort: -1 }))
-                                    }
+                                    onChange={(e) => {
+                                        setMapForm((prev) => ({ ...prev, cat: e.target.value, sub: 0, sort: -1 }));
+                                        setMapErrors((prev) => ({ ...prev, cat: "", sub: "" }));
+                                    }}
+                                    MenuProps={{ PaperProps: { style: { maxHeight: 200 } } }}
                                 >
                                     <MenuItem value={0}>Select Document Category</MenuItem>
                                     {mapCatOptions.map((val) => (
                                         <MenuItem value={val.id} key={val.id}>{val.doc_cat_name}</MenuItem>
                                     ))}
                                 </Select>
+                                {mapErrors.cat && <FormHelperText>{mapErrors.cat}</FormHelperText>}
                             </FormControl>
                         </Grid>
 
                         <Grid size={{ xs: 12, md: 3 }}>
-                            <FormControl fullWidth size="small">
+                            <FormControl fullWidth size="small" error={Boolean(mapErrors.sub)}>
                                 <InputLabel id="mapsub">Document Sub Category *</InputLabel>
                                 <Select
                                     labelId="mapsub"
                                     label="Document Sub Category *"
                                     value={mapForm.sub}
-                                    onChange={(e) => setMapForm((prev) => ({ ...prev, sub: e.target.value, sort: -1 }))}
+                                    onChange={(e) => {
+                                        setMapForm((prev) => ({ ...prev, sub: e.target.value, sort: -1 }));
+                                        setMapErrors((prev) => ({ ...prev, sub: "" }));
+                                    }}
+                                    MenuProps={{ PaperProps: { style: { maxHeight: 200 } } }}
                                 >
                                     <MenuItem value={0}>Select Document Sub Category</MenuItem>
                                     {mapSubOptions.map((val) => (
                                         <MenuItem value={val.id} key={val.id}>{val.doc_sub_name}</MenuItem>
                                     ))}
                                 </Select>
+                                {mapErrors.sub && <FormHelperText>{mapErrors.sub}</FormHelperText>}
                             </FormControl>
                         </Grid>
 
@@ -1311,6 +1521,7 @@ useEffect(() => {
                                         label="Report Form"
                                         value={mapForm.rep}
                                         onChange={(e) => setMapForm((prev) => ({ ...prev, rep: e.target.value, sort: -1 }))}
+                                        MenuProps={{ PaperProps: { style: { maxHeight: 200 } } }}
                                     >
                                         <MenuItem value={0}>Select Report Form</MenuItem>
                                         {mapRepOptions.map((val) => (
@@ -1329,6 +1540,7 @@ useEffect(() => {
                                     label="Sorting Order"
                                     value={mapForm.sort}
                                     onChange={(e) => setMapForm((prev) => ({ ...prev, sort: e.target.value }))}
+                                    MenuProps={{ PaperProps: { style: { maxHeight: 200 } } }}
                                 >
                                     <MenuItem value={-1}>Sorting Order</MenuItem>
                                     {mapSortOptions.map((val) => (
@@ -1357,6 +1569,7 @@ useEffect(() => {
                                             color="error"
                                             onClick={() => {
                                                 setMapForm(emptyMapForm);
+                                                setMapErrors(emptyMapErrors);
                                                 setMapEditOrd(null);
                                             }}
                                         >
@@ -1397,4 +1610,4 @@ useEffect(() => {
     );
 }
 
-export default AddNewDetailing;
+export default AddNewDetailingMRT;

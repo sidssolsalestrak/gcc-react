@@ -104,8 +104,7 @@ import Campaign from "./Masters/campaign/Campaign.jsx";
 import PosMaterial from "./Masters/AccountProfile/POSMaterial.js";
 import CompitatorBrands from "./Masters/AccountProfile/CompetitorBrand.js";
 import CustomerType from "./Masters/AdminPanel/customerType.js";
-import UploadDetailing from "./view/detailing/UploadDetailing";
-import AddNewDetailing from "./view/detailing/AddNewDetailing";
+import UploadDetailingList from "./view/UploadDetailingMRT/uploadNewMRT.js";
 import DocCategory from "./view/detailing/DocCategory";
 import DocSubCat from "./view/detailing/DocSubCat";
 import EDetailing from "./view/detailing/EDetailing.jsx";
@@ -530,14 +529,14 @@ function App() {
               path="/masters/speciality/:editCusId?"
               element={<CustomerType />}
             />
-            <Route path="/detailing/add_det_mrt" element={<UploadNewMrt />} />
+            <Route path="/detailing/add_det_mrt/:typeId?" element={<UploadNewMrt />} />
             <Route
               path="/detailing/add_new_detailing_mrt/:editId?"
               element={<AddNewDetailingMRT />}
             />
             <Route
               path="/detailing/add_det/:typeId?"
-              element={<UploadDetailing />}
+              element={<UploadDetailingList />}
             />
             <Route
               path="/detailing/add_new_detailing/:editId?/:popup?"
