@@ -4,6 +4,7 @@ import {
   Box,
   Grid,
   FormControl,
+  FormHelperText,
   InputLabel,
   Select,
   MenuItem,
@@ -24,6 +25,7 @@ import useToast from "../../utils/useToast";
 import ConfirmationDialog from "../../utils/confirmDialog";
 
 const emptyMapForm = { map_id: 0, cat: 0, sub: 0, rep: 0, sort: -1 };
+const emptyMapErrors = { cat: "", sub: "" };
 
 function UploadDetailingList() {
   const location = useLocation();
@@ -34,17 +36,17 @@ function UploadDetailingList() {
   const isMrt = location.pathname.toLowerCase().includes("mrt");
   const mode = isMrt ? 2 : 1;
   const formPath = isMrt ? "/detailing/add_new_detailing_mrt" : "/detailing/add_new_detailing";
+  const listPath = isMrt ? "/detailing/add_det_mrt" : "/detailing/add_det";
 
-  let initialType = 0;
+  let doctypeSel = 0;
   try {
-    initialType = params.typeId ? Number(atob(params.typeId)) || 0 : 0;
+    doctypeSel = params.typeId ? Number(atob(params.typeId)) || 0 : 0;
   } catch (err) {
-    initialType = 0;
+    doctypeSel = 0;
   }
 
   const [userType, setUserType] = useState(null);
   const [doctypeoptions, setDoctypeOptions] = useState([]);
-  const [doctypeSel, setDoctypeSel] = useState(initialType);
   const [tableData, setTableData] = useState([]);
   const [modifyLoading, setModifyLoading] = useState(false);
   const [mapOpen, setMapOpen] = useState(false);
@@ -57,6 +59,7 @@ function UploadDetailingList() {
   const [mapSortOptions, setMapSortOptions] = useState([]);
   const [mapEditOrd, setMapEditOrd] = useState(null);
   const [mapForm, setMapForm] = useState(emptyMapForm);
+  const [mapErrors, setMapErrors] = useState(emptyMapErrors);
   const [confirmationDialog, setConfirmationDialog] = useState({
     open: false,
     title: "",
@@ -66,10 +69,6 @@ function UploadDetailingList() {
     cancelText: "Cancel",
     confirmColor: "primary"
   });
-
-  useEffect(() => {
-    setDoctypeSel(initialType);
-  }, [location.pathname]);
 
   useEffect(() => {
     const fetchCatTypeData = async () => {
@@ -222,6 +221,7 @@ function UploadDetailingList() {
   const handleMapview = async (row) => {
     setMapDetId(row.det_id);
     setMapForm(emptyMapForm);
+    setMapErrors(emptyMapErrors);
     setMapEditOrd(null);
     setMapViewData([]);
     setMapOpen(true);
@@ -238,7 +238,15 @@ function UploadDetailingList() {
     await loadMapRows(row.det_id);
   };
 
+  const handleCloseMap = () => {
+    setMapOpen(false);
+    setMapForm(emptyMapForm);
+    setMapErrors(emptyMapErrors);
+    setMapEditOrd(null);
+  };
+
   const handleMapEdit = (row) => {
+    setMapErrors(emptyMapErrors);
     setMapEditOrd(row.ord_id !== null && row.ord_id !== undefined ? row.ord_id : null);
     setMapForm({
       map_id: Number(row.map_id) || 0,
@@ -250,10 +258,16 @@ function UploadDetailingList() {
   };
 
   const handleMapSave = () => {
-    if (Number(mapForm.cat) === 0 || Number(mapForm.sub) === 0) {
+    const newErrors = { cat: "", sub: "" };
+    if (Number(mapForm.cat) === 0) newErrors.cat = "Please select document category";
+    if (Number(mapForm.sub) === 0) newErrors.sub = "Please select document sub category";
+    setMapErrors(newErrors);
+
+    if (newErrors.cat || newErrors.sub) {
       toast.error("Please fill all required fields");
       return;
     }
+
     setConfirmationDialog((prev) => ({
       ...prev,
       open: true,
@@ -265,7 +279,6 @@ function UploadDetailingList() {
       onConfirm: async () => {
         try {
           setModifyLoading(true);
-          console.log("map form Data",mapForm)
           const response = await api.post("/addDocMapping", {
             doc_type_det_id: mapDetId,
             hidden_map_id: mapForm.map_id,
@@ -277,6 +290,7 @@ function UploadDetailingList() {
           if (response.data.status === 200) {
             toast.success("Mapped Successfuly");
             setMapForm(emptyMapForm);
+            setMapErrors(emptyMapErrors);
             setMapEditOrd(null);
             await loadMapRows(mapDetId);
             await fetchDoctypeData();
@@ -310,6 +324,7 @@ function UploadDetailingList() {
           if (response.data.status === 200) {
             toast.success("Deleted Successfuly");
             setMapForm(emptyMapForm);
+            setMapErrors(emptyMapErrors);
             setMapEditOrd(null);
             await loadMapRows(mapDetId);
             await fetchDoctypeData();
@@ -432,7 +447,10 @@ function UploadDetailingList() {
                 value={doctypeSel}
                 label="Type"
                 labelId="typelab"
-                onChange={(e) => setDoctypeSel(e.target.value)}
+                onChange={(e) => {
+                  const val = Number(e.target.value);
+                  navigate(val === 0 ? listPath : `${listPath}/${btoa(String(val))}`);
+                }}
               >
                 <MenuItem value={0}>Select Document</MenuItem>
                 {doctypeoptions.map((val) => (
@@ -458,7 +476,7 @@ function UploadDetailingList() {
 
       <Dialog
         open={mapOpen}
-        onClose={() => setMapOpen(false)}
+        onClose={handleCloseMap}
         PaperProps={{ sx: { position: "absolute", top: 2 } }}
         maxWidth="lg"
         fullWidth
@@ -467,38 +485,46 @@ function UploadDetailingList() {
         <DialogContent dividers>
           <Grid container spacing={2} sx={{ mb: 2, mt: 0 }}>
             <Grid size={{ xs: 12, md: 3 }}>
-              <FormControl fullWidth size="small">
+              <FormControl fullWidth size="small" error={Boolean(mapErrors.cat)}>
                 <InputLabel id="mapcat">Document Category *</InputLabel>
                 <Select
                   labelId="mapcat"
                   label="Document Category *"
                   value={mapForm.cat}
-                  onChange={(e) =>
-                    setMapForm((prev) => ({ ...prev, cat: e.target.value, sub: 0, sort: -1 }))
-                  }
+                  onChange={(e) => {
+                    setMapForm((prev) => ({ ...prev, cat: e.target.value, sub: 0, sort: -1 }));
+                    setMapErrors((prev) => ({ ...prev, cat: "", sub: "" }));
+                  }}
+                  MenuProps={{ PaperProps: { style: { maxHeight: 200 } } }}
                 >
                   <MenuItem value={0}>Select Document Category</MenuItem>
                   {mapCatOptions.map((val) => (
                     <MenuItem value={val.id} key={val.id}>{val.doc_cat_name}</MenuItem>
                   ))}
                 </Select>
+                {mapErrors.cat && <FormHelperText>{mapErrors.cat}</FormHelperText>}
               </FormControl>
             </Grid>
 
             <Grid size={{ xs: 12, md: 3 }}>
-              <FormControl fullWidth size="small">
+              <FormControl fullWidth size="small" error={Boolean(mapErrors.sub)}>
                 <InputLabel id="mapsub">Document Sub Category *</InputLabel>
                 <Select
                   labelId="mapsub"
                   label="Document Sub Category *"
                   value={mapForm.sub}
-                  onChange={(e) => setMapForm((prev) => ({ ...prev, sub: e.target.value, sort: -1 }))}
+                  onChange={(e) => {
+                    setMapForm((prev) => ({ ...prev, sub: e.target.value, sort: -1 }));
+                    setMapErrors((prev) => ({ ...prev, sub: "" }));
+                  }}
+                  MenuProps={{ PaperProps: { style: { maxHeight: 200 } } }}
                 >
                   <MenuItem value={0}>Select Document Sub Category</MenuItem>
                   {mapSubOptions.map((val) => (
                     <MenuItem value={val.id} key={val.id}>{val.doc_sub_name}</MenuItem>
                   ))}
                 </Select>
+                {mapErrors.sub && <FormHelperText>{mapErrors.sub}</FormHelperText>}
               </FormControl>
             </Grid>
 
@@ -511,6 +537,7 @@ function UploadDetailingList() {
                     label="Report Form"
                     value={mapForm.rep}
                     onChange={(e) => setMapForm((prev) => ({ ...prev, rep: e.target.value, sort: -1 }))}
+                    MenuProps={{ PaperProps: { style: { maxHeight: 200 } } }}
                   >
                     <MenuItem value={0}>Select Report Form</MenuItem>
                     {mapRepOptions.map((val) => (
@@ -557,6 +584,7 @@ function UploadDetailingList() {
                       color="error"
                       onClick={() => {
                         setMapForm(emptyMapForm);
+                        setMapErrors(emptyMapErrors);
                         setMapEditOrd(null);
                       }}
                     >
@@ -576,7 +604,7 @@ function UploadDetailingList() {
           {!mapLoading && <DataTable columns={Documentdetcol} data={mapViewData} />}
         </DialogContent>
         <DialogActions>
-          <Button variant="contained" color="error" onClick={() => setMapOpen(false)}>
+          <Button variant="contained" color="error" onClick={handleCloseMap}>
             Close
           </Button>
         </DialogActions>
