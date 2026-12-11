@@ -33,6 +33,8 @@ export default function SocialType() {
 
     const [socialError, setSocialError] = useState(false)
     const [socialErrorMsg, setSocialErrorMsg] = useState("")
+    const invalidCharsRegex = /[^a-zA-Z0-9_\-\/ ]/;
+    const invalidCharsGlobal = /[^a-zA-Z0-9_\-\/ ]/g;
 
     const [confirmationDialog, setConfirmationDialog] = useState({
         open: false, title: "", message: "", onConfirm: null,
@@ -110,6 +112,12 @@ export default function SocialType() {
         if (!socialName || socialName.trim() === "") {
             setSocialError(true)
             setSocialErrorMsg("The Social Type field is required.")
+            toast.error("Please fix all mandatory fields")
+            return false
+        }
+         if (invalidCharsRegex.test(socialName)) {
+            setSocialError(true)
+            setSocialErrorMsg("Only letters, numbers, underscore, hyphen, forward slash and spaces are allowed")
             toast.error("Please fix all mandatory fields")
             return false
         }
@@ -262,7 +270,7 @@ export default function SocialType() {
                                 placeholder="Enter social Type"
                                 value={socialName}
                                 onChange={(e) => {
-                                    setSocialName(e.target.value.replace(/^\s+/, ""))
+                                    setSocialName(e.target.value.replace(invalidCharsGlobal, "").replace(/^\s+/, ""))
                                     if (socialError) { setSocialError(false); setSocialErrorMsg("") }
                                 }}
                                 error={socialError}

@@ -14,6 +14,7 @@ import { MdOutlineEdit } from "react-icons/md";
 import { getMasterPanel } from "../../services/masterPanelService";
 import usePageTitle from '../../services/usePageTitle'
 
+
 export default function PosMaterial() {
 
     const { editPosId } = useParams()
@@ -39,6 +40,9 @@ export default function PosMaterial() {
         confirmText: "Confirm", cancelText: "Cancel", confirmColor: "primary"
     })
     const [masterPanel, setMasterPanel] = useState({});
+    // allowed: letters, numbers, underscore, hyphen, forward slash and spaces
+    const invalidCharsRegex = /[^a-zA-Z0-9_\-\/ ]/;
+    const invalidCharsGlobal = /[^a-zA-Z0-9_\-\/ ]/g;
 
     const posLabel = masterPanel["POSM"] || "POS Material";
     usePageTitle(posLabel)
@@ -108,19 +112,21 @@ export default function PosMaterial() {
     }
 
     const validateFields = () => {
-        let isValid = true
         setPosError(false); setPosErrorMsg("")
 
         if (!posName || posName.trim() === "") {
             setPosError(true)
             setPosErrorMsg("The POS Name field is required.")
-            isValid = false
-        }
-
-        if (!isValid) {
             toast.error("Please fix all mandatory fields")
+            return false
         }
-        return isValid
+        if (invalidCharsRegex.test(posName)) {
+            setPosError(true)
+            setPosErrorMsg("Only letters, numbers, underscore, hyphen, forward slash and spaces are allowed")
+            toast.error("Please fix all mandatory fields")
+            return false
+        }
+        return true
     }
 
     const handleSubmit = async () => {
@@ -260,7 +266,7 @@ export default function PosMaterial() {
                                 <Tab sx={{ fontWeight: 600, fontSize: '1.1rem' }} label="VIEW LIST" />
                             </Tabs>
                         </Box> :
-                        <Typography sx={{ px: 3, mt: 3, color: '#212121', fontSize: '18px' }}>Edit {posLabel} Details</Typography>
+                        <Typography sx={{ px: 3, mt: 3, color: '#212121', fontSize: '18px' }}>Edit {posLabel} </Typography>
                     }
 
                     {tabValue === 0 && (
@@ -271,7 +277,7 @@ export default function PosMaterial() {
                                 placeholder="Enter POS Name"
                                 value={posName}
                                 onChange={(e) => {
-                                    setPosName(e.target.value.replace(/^\s+/, ""))
+                                    setPosName(e.target.value.replace(invalidCharsGlobal, "").replace(/^\s+/, ""))
                                     if (posError) { setPosError(false); setPosErrorMsg("") }
                                 }}
                                 error={posError}

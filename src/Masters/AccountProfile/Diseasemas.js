@@ -14,6 +14,8 @@ import { MdOutlineEdit } from "react-icons/md";
 import { getMasterPanel } from "../../services/masterPanelService";
 import usePageTitle from '../../services/usePageTitle'
 
+
+
 export default function DiseaseMas() {
 
     const { editDiseaseId } = useParams()
@@ -39,6 +41,9 @@ export default function DiseaseMas() {
         confirmText: "Confirm", cancelText: "Cancel", confirmColor: "primary"
     })
     const [masterPanel, setMasterPanel] = useState({});
+    // allowed: letters, numbers, underscore, hyphen, forward slash and spaces
+    const invalidCharsRegex = /[^a-zA-Z0-9_\-\/ ]/;
+    const invalidCharsGlobal = /[^a-zA-Z0-9_\-\/ ]/g;
 
     const diseaseLabel = masterPanel["DISE"] || "Common Disease Type";
     usePageTitle(diseaseLabel || "Common Disease Type")
@@ -110,6 +115,12 @@ export default function DiseaseMas() {
         if (!diseaseName || diseaseName.trim() === "") {
             setDiseaseError(true)
             setDiseaseErrorMsg("The Disease Name field is required.")
+            toast.error("Please fix all mandatory fields")
+            return false
+        }
+        if (invalidCharsRegex.test(diseaseName)) {
+            setDiseaseError(true)
+            setDiseaseErrorMsg("Only letters, numbers, underscore, hyphen, forward slash and spaces are allowed")
             toast.error("Please fix all mandatory fields")
             return false
         }
@@ -262,7 +273,7 @@ export default function DiseaseMas() {
                                 placeholder="Enter disease Type"
                                 value={diseaseName}
                                 onChange={(e) => {
-                                    setDiseaseName(e.target.value.replace(/^\s+/, ""))
+                                    setDiseaseName(e.target.value.replace(invalidCharsGlobal, "").replace(/^\s+/, ""))
                                     if (diseaseError) { setDiseaseError(false); setDiseaseErrorMsg("") }
                                 }}
                                 error={diseaseError}

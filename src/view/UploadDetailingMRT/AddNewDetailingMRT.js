@@ -40,9 +40,9 @@ const UPLOAD_SUB_IMG_URL = "/uploadDetSubImage";
 const DELETE_SUB_URL = "/deleteDetSub";
 
 const ALLOWED_EXT = {
-    1: { exts: ["zip"], msg: "Only .zip files are allowed." },
-    2: { exts: ["pdf"], msg: "Only .pdf files are allowed." },
-    3: { exts: ["jpg", "jpeg", "png"], msg: "Only Image files are allowed." }
+    1: { exts: ["zip"], msg: "Please Select .zip file to Upload" },
+    2: { exts: ["pdf"], msg: "Please Select pdf file to Upload" },
+    3: { exts: ["jpg", "jpeg", "png"], msg: "Please Select Image file to Upload" }
 };
 
 const ACCEPT_MAP = { 1: ".zip", 2: ".pdf", 3: ".jpg,.jpeg,.png" };
@@ -105,7 +105,10 @@ function AddNewDetailingMRT() {
     const previewTriggered = useRef(false);
 
     const fileInputRef = useRef(null);
+    const subImgInputRef = useRef(null);
     const [fileError, setFileError] = useState("");
+    const [subImgError, setSubImgError] = useState("");
+    const [subImgSuccess, setSubImgSuccess] = useState("");
 
     const [userType, setUserType] = useState(null);
     const [doctypeoptions, setDoctypeOptions] = useState([]);
@@ -322,6 +325,8 @@ function AddNewDetailingMRT() {
         fetchSort();
     }, [mapForm.sub, mapForm.rep, mapOpen]);
 
+    // Returns the document type id of the loaded row (or null if nothing was loaded),
+    // so callers can act on the fresh type instead of the stale `form.type` in their closure.
     const fetchEditData = async () => {
         try {
             const response = await api.post("/doctypedetbyId", { id: decodedId, doc_type_id: 0 });
@@ -331,7 +336,7 @@ function AddNewDetailingMRT() {
             console.log("row from api:", row, "| file_path:", row?.file_path, "| file_name:", row?.file_name);
             if (!row) {
                 toast.error("Detailing not found");
-                return;
+                return null;
             }
 
             let team = 0;
@@ -339,8 +344,10 @@ function AddNewDetailingMRT() {
             else if (Number(row.kam_stat) === 1) team = 2;
             else if (Number(row.mer_stat) === 1) team = 3;
 
+            const loadedType = Number(row.doc_type_id) || 0;
+
             setForm({
-                type: Number(row.doc_type_id) || 0,
+                type: loadedType,
                 Buisnessunit: Number(row.cat_id) || 0,
                 range: Number(row.subcat_id) || 0,
                 title: row.doc_title || "",
@@ -353,9 +360,11 @@ function AddNewDetailingMRT() {
             setHiddenZip(row.file_path || "");
             setStoredPdfName(row.file_name || "");
             setStoredFolder(row.folder_name || "");
+            return loadedType;
         } catch (err) {
             console.log("fetch edit data err", err);
             toast.error("something went wrong Try again!!");
+            return null;
         }
     };
 
@@ -492,7 +501,13 @@ function AddNewDetailingMRT() {
             if (response.data.status === 200) {
                 toast.success(response.data.message);
                 if (decodedId > 0) {
-
+                    // Update: decodedId / form.type don't change, so the
+                    // [decodedId, form.type] effects won't re-run. Refetch explicitly.
+                    if (fileInputRef.current) fileInputRef.current.value = "";
+                    const newType = await fetchEditData();
+                    if (Number(newType) === 1) {
+                        await Promise.all([fetchTempPages(), fetchSubList()]);
+                    }
                 } else if (response.data.id) {
                     navigate(`${formPath}/${btoa(String(response.data.id))}`, {
                         replace: true,
@@ -514,12 +529,12 @@ function AddNewDetailingMRT() {
         const newErrors = {};
         const fileMissing = decodedId > 0 ? !form.file && !hiddenZip : !form.file;
 
-        if (!form.type) newErrors.type = "Please select document type";
+        if (!form.type) newErrors.type = "Please select type";
         if (!form.Buisnessunit) newErrors.Buisnessunit = "Please select business unit";
-        if (!form.title.trim()) newErrors.title = "Please enter title";
+        if (!form.title.trim()) newErrors.title = "Please enter Document title";
         if (form.region.length === 0) newErrors.region = "Please select region";
         if (!form.team) newErrors.team = "Please select team";
-        if (fileMissing) newErrors.file = "Please choose a file";
+        if (fileMissing) newErrors.file = "Please select file to Upload";
         setErrors(newErrors);
 
         if (Object.keys(newErrors).length > 0) {
@@ -774,6 +789,7 @@ function AddNewDetailingMRT() {
         const ids = pageGroups.map((g) => Number(selectedPages[g.key])).filter(Boolean);
         if (ids.length === 0) {
             toast.error("No HTML pages to add");
+            closeConfirmationDialog();
             return;
         }
         try {
@@ -791,7 +807,26 @@ function AddNewDetailingMRT() {
             toast.error("Unable to Update. Please Contact Admin!!");
         } finally {
             setModifyLoading(false);
+            closeConfirmationDialog();
         }
+    };
+
+    const showAddPagesConfirmation = () => {
+        const ids = pageGroups.map((g) => Number(selectedPages[g.key])).filter(Boolean);
+        if (ids.length === 0) {
+            toast.error("No HTML pages to add");
+            return;
+        }
+        setConfirmationDialog((prev) => ({
+            ...prev,
+            open: true,
+            title: "Confirmation",
+            message: "Are you sure you want Add Sub Data?",
+            confirmText: "Yes",
+            cancelText: "Cancel",
+            confirmColor: "primary",
+            onConfirm: saveAllPages
+        }));
     };
 
     const showTempDeleteConfirmation = (group) => {
@@ -873,19 +908,71 @@ function AddNewDetailingMRT() {
     const openSubUpload = (row) => {
         setSubUploadId(row.id);
         setSubImgFile(null);
+        setSubImgError("");
+        setSubImgSuccess("");
         setSubUploadOpen(true);
     };
 
     const closeSubUpload = () => {
         setSubUploadOpen(false);
         setSubImgFile(null);
+        setSubImgError("");
+        setSubImgSuccess("");
+    };
+
+    const handleSubImgChange = (e) => {
+        const file = e.target.files[0];
+        setSubImgError("");
+        setSubImgSuccess("");
+
+        if (!file) {
+            setSubImgFile(null);
+            return;
+        }
+
+        const fileName = file.name;
+        const fileExt = fileName.split(".").pop().toLowerCase();
+        const baseName = fileName.substring(0, fileName.lastIndexOf("."));
+
+        if (!(fileExt === "jpg" || fileExt === "png" || fileExt === "jpeg")) {
+            setSubImgError("Only jpeg / jpg / png files are allowed.");
+            e.target.value = "";
+            setSubImgFile(null);
+        } else if (!/^[a-z_]+$/.test(baseName)) {
+            setSubImgError("Filename must contain only alphabets (no numbers or symbols).");
+            e.target.value = "";
+            setSubImgFile(null);
+        } else {
+            setSubImgFile(file);
+            setSubImgSuccess("Uploaded File : " + fileName);
+        }
+    };
+
+    const handleSubImgClick = () => {
+        setSubImgError("");
+
+        if (!subImgFile) {
+            setSubImgError("Please Select Image to Upload");
+            return;
+        }
+
+        const upd = Number(subUploadId) === 1 ? "Update" : "Add";
+
+        setConfirmationDialog((prev) => ({
+            ...prev,
+            open: true,
+            title: "Confirmation",
+            message: `Are you sure you want ${upd} Preview Image?`,
+            confirmText: "Yes",
+            cancelText: "Cancel",
+            confirmColor: "primary",
+            onConfirm: handleSubImgUpload
+        }));
     };
 
     const handleSubImgUpload = async () => {
-        if (!subImgFile) {
-            toast.error("Please select an image");
-            return;
-        }
+        const upd = Number(subUploadId) === 1 ? "Update" : "Add";
+        const upd2 = Number(subUploadId) === 1 ? "Updated" : "Added";
         try {
             setModifyLoading(true);
             const fd = new FormData();
@@ -895,18 +982,19 @@ function AddNewDetailingMRT() {
                 headers: { "Content-Type": "multipart/form-data" }
             });
             if (response.data.status === 200) {
-                toast.success(response.data.message || "Uploaded Successfuly");
+                toast.success("Image " + upd2 + " Successfuly");
                 setImgStamp(Date.now());
                 closeSubUpload();
                 await fetchSubList();
             } else {
-                toast.error(response.data.message || "Unable to Upload");
+                toast.error("Unable to " + upd + " Image");
             }
         } catch (err) {
             console.log("sub img upload err", err);
-            toast.error("something went wrong Try again!!");
+            toast.error("Unable to " + upd + " Please Contact Admin!!");
         } finally {
             setModifyLoading(false);
+            closeConfirmationDialog();
         }
     };
 
@@ -944,7 +1032,7 @@ function AddNewDetailingMRT() {
             ...prev,
             open: true,
             title: "Confirmation",
-            message: "Are you sure you want Delete?",
+            message: "Are you sure you want Delete Sub Data?",
             confirmText: "Yes",
             cancelText: "Cancel",
             confirmColor: "primary",
@@ -1136,7 +1224,7 @@ function AddNewDetailingMRT() {
                     </Grid>
 
                     <Grid size={{ xs: 12, md: 3, lg: 3 }}>
-                        <FormControl fullWidth size="small">
+                        <FormControl fullWidth size="small" required>
                             <InputLabel id="range">Range</InputLabel>
                             <Select
                                 labelId="range"
@@ -1362,7 +1450,7 @@ function AddNewDetailingMRT() {
                             variant="contained"
                             color="success"
                             disabled={modifyLoading}
-                            onClick={saveAllPages}
+                            onClick={showAddPagesConfirmation}
                         >
                             Add
                         </Button>
@@ -1394,8 +1482,11 @@ function AddNewDetailingMRT() {
             )}
 
             <Dialog open={pageViewOpen} onClose={closePageView} maxWidth="xl" fullWidth>
-                <DialogTitle>{pageViewTitle}</DialogTitle>
-                <DialogContent dividers sx={{ height: "80vh", p: 0, overflow: "hidden" }}>
+                <DialogTitle sx={{display:'flex',justifyContent:'space-between'}}>
+                    <Box></Box>
+                    <Box><IconButton onClick={closePageView}><CloseIcon /></IconButton></Box>
+                </DialogTitle>
+                <DialogContent  sx={{ height: "80vh", p: 0, overflow: "hidden" }}>
                     {pageViewUrl && (
                         <iframe
                             title="detailing-page"
@@ -1414,14 +1505,88 @@ function AddNewDetailingMRT() {
             <Dialog open={subUploadOpen} onClose={closeSubUpload} maxWidth="sm" fullWidth>
                 <DialogTitle>Upload Preview Image</DialogTitle>
                 <DialogContent dividers>
-                    <input
-                        type="file"
-                        accept="image/*"
-                        onChange={(e) => setSubImgFile(e.target.files[0] || null)}
-                    />
+                    <Button
+                        component="label"
+                        role={undefined}
+                        variant="outlined"
+                        color={subImgError ? "error" : "primary"}
+                        tabIndex={-1}
+                        startIcon={<CloudUploadIcon />}
+                        sx={{
+                            width: "100%",
+                            maxWidth: 260,
+                            justifyContent: "flex-start",
+                            textTransform: "none",
+                            position: "relative",
+                            pr: subImgFile ? 4 : 2
+                        }}
+                    >
+                        <Box
+                            component="span"
+                            sx={{
+                                overflow: "hidden",
+                                textOverflow: "ellipsis",
+                                whiteSpace: "nowrap",
+                                display: "block",
+                                maxWidth: "100%"
+                            }}
+                        >
+                            {subImgFile?.name || "Choose File"}
+                        </Box>
+                        <input
+                            ref={subImgInputRef}
+                            type="file"
+                            accept="image/*"
+                            onChange={handleSubImgChange}
+                            style={{
+                                clip: "rect(0 0 0 0)",
+                                clipPath: "inset(50%)",
+                                height: 1,
+                                overflow: "hidden",
+                                position: "absolute",
+                                bottom: 0,
+                                left: 0,
+                                whiteSpace: "nowrap",
+                                width: 1
+                            }}
+                        />
+                        {subImgFile && (
+                            <IconButton
+                                size="small"
+                                onClick={(e) => {
+                                    e.preventDefault();
+                                    e.stopPropagation();
+                                    if (subImgInputRef.current) subImgInputRef.current.value = "";
+                                    setSubImgFile(null);
+                                    setSubImgError("");
+                                    setSubImgSuccess("");
+                                }}
+                                sx={{
+                                    position: "absolute",
+                                    right: 4,
+                                    top: "50%",
+                                    transform: "translateY(-50%)",
+                                    p: "2px",
+                                    color: "grey"
+                                }}
+                            >
+                                <CloseIcon sx={{ fontSize: 14 }} />
+                            </IconButton>
+                        )}
+                    </Button>
+                    {subImgError && (
+                        <Typography sx={{ color: "#d32f2f", fontSize: "9px", mt: 0.5 }}>
+                            {subImgError}
+                        </Typography>
+                    )}
+                    {/* {subImgSuccess && (
+                        <Typography sx={{ color: "green", fontSize: "9px", mt: 0.5 }}>
+                            {subImgSuccess}
+                        </Typography>
+                    )} */}
                 </DialogContent>
                 <DialogActions>
-                    <Button variant="contained" disabled={modifyLoading} onClick={handleSubImgUpload}>
+                    <Button variant="contained" disabled={modifyLoading} onClick={handleSubImgClick}>
                         Upload
                     </Button>
                     <Button variant="contained" color="error" onClick={closeSubUpload}>
@@ -1431,7 +1596,12 @@ function AddNewDetailingMRT() {
             </Dialog>
 
             <Dialog open={previewOpen} onClose={handleClosePreview} maxWidth="lg" fullWidth>
-                <DialogTitle>{previewName || "Preview"}</DialogTitle>
+                <DialogTitle sx={{display:'flex',justifyContent:'space-between'}}>
+                  <Box></Box>
+                  <Box>
+                    <IconButton onClick={handleClosePreview}><CloseIcon  /></IconButton>
+                  </Box>
+                </DialogTitle>
                 <DialogContent dividers sx={{ height: "75vh", p: 0, overflow: "hidden" }}>
                     {previewType === "pdf" && (
                         <iframe

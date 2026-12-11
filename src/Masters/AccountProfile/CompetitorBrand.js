@@ -33,6 +33,8 @@ export default function CompitatorBrands() {
 
     const [compError, setCompError] = useState(false)
     const [compErrorMsg, setCompErrorMsg] = useState("")
+    const invalidCharsRegex = /[^a-zA-Z0-9_\-\/ ]/;
+    const invalidCharsGlobal = /[^a-zA-Z0-9_\-\/ ]/g;
 
     const [confirmationDialog, setConfirmationDialog] = useState({
         open: false, title: "", message: "", onConfirm: null,
@@ -108,19 +110,21 @@ export default function CompitatorBrands() {
     }
 
     const validateFields = () => {
-        let isValid = true
         setCompError(false); setCompErrorMsg("")
 
         if (!compName || compName.trim() === "") {
             setCompError(true)
             setCompErrorMsg("The Compitator Name field is required.")
-            isValid = false
-        }
-
-        if (!isValid) {
             toast.error("Please fix all mandatory fields")
+            return false
         }
-        return isValid
+        if (invalidCharsRegex.test(compName)) {
+            setCompError(true)
+            setCompErrorMsg("Only letters, numbers, underscore, hyphen, forward slash and spaces are allowed")
+            toast.error("Please fix all mandatory fields")
+            return false
+        }
+        return true
     }
 
     const handleSubmit = async () => {
@@ -271,7 +275,7 @@ export default function CompitatorBrands() {
                                 placeholder={`Enter ${compLabel}`}
                                 value={compName}
                                 onChange={(e) => {
-                                    setCompName(e.target.value.replace(/^\s+/, ""))
+                                    setCompName(e.target.value.replace(invalidCharsGlobal, "").replace(/^\s+/, ""))
                                     if (compError) { setCompError(false); setCompErrorMsg("") }
                                 }}
                                 error={compError}

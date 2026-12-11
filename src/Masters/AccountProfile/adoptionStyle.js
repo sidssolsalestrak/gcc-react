@@ -33,6 +33,8 @@ export default function AdoptionStyle() {
 
     const [adoptionError, setAdoptionError] = useState(false)
     const [adoptionErrorMsg, setAdoptionErrorMsg] = useState("")
+    const invalidCharsRegex = /[^a-zA-Z0-9_\-\/ ]/;
+    const invalidCharsGlobal = /[^a-zA-Z0-9_\-\/ ]/g;
 
     const [confirmationDialog, setConfirmationDialog] = useState({
         open: false, title: "", message: "", onConfirm: null,
@@ -105,19 +107,21 @@ export default function AdoptionStyle() {
     }
 
     const validateFields = () => {
-        let isValid = true
         setAdoptionError(false); setAdoptionErrorMsg("")
 
         if (!adoptionName || adoptionName.trim() === "") {
             setAdoptionError(true)
             setAdoptionErrorMsg("The Adoption style field is required.")
-            isValid = false
-        }
-
-        if (!isValid) {
             toast.error("Please fix all mandatory fields")
+            return false
         }
-        return isValid
+        if (invalidCharsRegex.test(adoptionName)) {
+            setAdoptionError(true)
+            setAdoptionErrorMsg("Only letters, numbers, underscore, hyphen, forward slash and spaces are allowed")
+            toast.error("Please fix all mandatory fields")
+            return false
+        }
+        return true
     }
 
     const handleSubmit = async () => {
@@ -268,7 +272,7 @@ export default function AdoptionStyle() {
                                 placeholder="Enter Adoption Style"
                                 value={adoptionName}
                                 onChange={(e) => {
-                                    setAdoptionName(e.target.value.replace(/^\s+/, ""))
+                                    setAdoptionName(e.target.value.replace(invalidCharsGlobal, "").replace(/^\s+/, ""))
                                     if (adoptionError) { setAdoptionError(false); setAdoptionErrorMsg("") }
                                 }}
                                 error={adoptionError}

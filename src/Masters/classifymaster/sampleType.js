@@ -33,6 +33,9 @@ export default function SampleType() {
 
     const [sampleError, setSampleError] = useState(false)
     const [sampleErrorMsg, setSampleErrorMsg] = useState("")
+    // allowed: letters, numbers, underscore, hyphen, forward slash and spaces
+    const invalidCharsRegex = /[^a-zA-Z0-9_\-\/ ]/;
+    const invalidCharsGlobal = /[^a-zA-Z0-9_\-\/ ]/g;
 
     const [confirmationDialog, setConfirmationDialog] = useState({
         open: false, title: "", message: "", onConfirm: null,
@@ -114,6 +117,11 @@ export default function SampleType() {
         if (!sampleName || sampleName.trim() === "") {
             setSampleError(true)
             setSampleErrorMsg(`The ${sampleLabel} field is required.`)
+            isValid = false
+        }
+        else if (invalidCharsRegex.test(sampleName)) {
+            setSampleError(true)
+            setSampleErrorMsg("Only letters, numbers, underscore, hyphen, forward slash and spaces are allowed")
             isValid = false
         }
 
@@ -271,7 +279,7 @@ export default function SampleType() {
                                 placeholder={`Enter ${sampleLabel}`}
                                 value={sampleName}
                                 onChange={(e) => {
-                                    setSampleName(e.target.value.replace(/^\s+/, ""))
+                                    setSampleName(e.target.value.replace(invalidCharsGlobal, "").replace(/^\s+/, ""))
                                     if (sampleError) { setSampleError(false); setSampleErrorMsg("") }
                                 }}
                                 error={sampleError}
