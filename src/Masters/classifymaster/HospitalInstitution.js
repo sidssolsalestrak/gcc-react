@@ -47,6 +47,9 @@ export default function Hospital() {
     const [telErrorMsg, setTelErrorMsg] = useState("")
     const [pinError, setPinError] = useState(false)
     const [pinErrorMsg, setPinErrorMsg] = useState("")
+    // allowed: letters, numbers, underscore, hyphen, forward slash and spaces
+    const invalidCharsRegex = /[^a-zA-Z0-9_\-\/ ]/;
+    const invalidCharsGlobal = /[^a-zA-Z0-9_\-\/ ]/g;
 
     const [confirmationDialog, setConfirmationDialog] = useState({
         open: false, title: "", message: "", onConfirm: null,
@@ -161,6 +164,10 @@ export default function Hospital() {
         if (!hospName || hospName.trim() === "") {
             setHospError(true)
             setHospErrorMsg(`The Name field is required.`)
+            isValid = false
+        } else if (invalidCharsRegex.test(hospName)) {
+            setHospError(true)
+            setHospErrorMsg("Only letters, numbers, underscore, hyphen, forward slash and spaces are allowed")
             isValid = false
         }
 
@@ -351,7 +358,7 @@ export default function Hospital() {
                                 placeholder={`Enter ${hospLabel} Name`}
                                 value={hospName}
                                 onChange={(e) => {
-                                    setHospName(e.target.value.replace(/^\s+/, ""))
+                                    setHospName(e.target.value.replace(invalidCharsGlobal, "").replace(/^\s+/, ""))
                                     if (hospError) { setHospError(false); setHospErrorMsg("") }
                                 }}
                                 error={hospError}

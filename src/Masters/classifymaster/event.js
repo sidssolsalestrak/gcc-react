@@ -39,6 +39,8 @@ export default function Event() {
         confirmText: "Confirm", cancelText: "Cancel", confirmColor: "primary"
     })
     const [masterPanel, setMasterPanel] = useState({});
+    const invalidCharsRegex = /[^a-zA-Z0-9_\-\/ ]/;
+    const invalidCharsGlobal = /[^a-zA-Z0-9_\-\/ ]/g;
 
     const eventLabel = masterPanel["ETYP"] || "Event Type";
     usePageTitle(eventLabel || "Event Type")
@@ -114,6 +116,12 @@ export default function Event() {
         if (!eventName || eventName.trim() === "") {
             setEventError(true)
             setEventErrorMsg(`The ${eventLabel} field is required.`)
+            isValid = false
+        }
+
+        if (invalidCharsRegex.test(eventName)) {
+            setEventError(true)
+            setEventErrorMsg("Only letters, numbers, underscore, hyphen, forward slash and spaces are allowed")
             isValid = false
         }
 
@@ -271,7 +279,7 @@ export default function Event() {
                                 placeholder={`Enter ${eventLabel}`}
                                 value={eventName}
                                 onChange={(e) => {
-                                    setEventName(e.target.value.replace(/^\s+/, ""))
+                                    setEventName(e.target.value.replace(invalidCharsGlobal, "").replace(/^\s+/, ""))
                                     if (eventError) { setEventError(false); setEventErrorMsg("") }
                                 }}
                                 error={eventError}

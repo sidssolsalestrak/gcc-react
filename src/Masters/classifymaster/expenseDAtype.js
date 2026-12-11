@@ -40,6 +40,9 @@ export default function ExpenseDaType() {
     const [daError, setDaError] = useState(false)
     const [daErrorMsg, setDaErrorMsg] = useState("")
     const [valError, setValError] = useState(false)
+    // allowed: letters, numbers, underscore, hyphen, forward slash and spaces
+    const invalidCharsRegex = /[^a-zA-Z0-9_\-\/ ]/;
+    const invalidCharsGlobal = /[^a-zA-Z0-9_\-\/ ]/g;
 
     const [confirmationDialog, setConfirmationDialog] = useState({
         open: false, title: "", message: "", onConfirm: null,
@@ -152,6 +155,10 @@ export default function ExpenseDaType() {
         if (!daName || daName.trim() === "") {
             setDaError(true)
             setDaErrorMsg(decodedEditDaId ? "The DA Type field is required." : "The DA Name field is required.")
+            isValid = false
+        } else if (invalidCharsRegex.test(daName)) {
+            setDaError(true)
+            setDaErrorMsg("Only letters, numbers, underscore, hyphen, forward slash and spaces are allowed")
             isValid = false
         }
 
@@ -343,7 +350,7 @@ export default function ExpenseDaType() {
                                 placeholder="Enter DA Type"
                                 value={daName}
                                 onChange={(e) => {
-                                    setDaName(e.target.value.replace(/^\s+/, ""))
+                                    setDaName(e.target.value.replace(invalidCharsGlobal, "").replace(/^\s+/, ""))
                                     if (daError) { setDaError(false); setDaErrorMsg("") }
                                 }}
                                 error={daError}
@@ -351,18 +358,19 @@ export default function ExpenseDaType() {
                                 helperText={daError ? daErrorMsg : ""}
                             />
 
-                            <TextField
+                           <TextField
                                 label="DA Value"
                                 size="small"
                                 placeholder="Enter DA Value"
                                 value={daValue}
                                 onChange={(e) => {
-                                    setDaValue(e.target.value.replace(/^\s+/, ""))
+                                    setDaValue(e.target.value.replace(/[^\d.]/g, "").replace(/^\./, "0.").replace(/(\..*?)\./g, "$1"))
                                     if (valError) setValError(false)
                                 }}
                                 error={valError}
                                 required
                                 helperText={valError ? "The DA Value field is required." : ""}
+                                inputProps={{ inputMode: "decimal" }}
                             />
 
                             {!decodedEditDaId && [0, 1, 2].includes(Number(accStat)) &&

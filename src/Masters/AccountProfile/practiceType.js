@@ -33,6 +33,8 @@ export default function PracticeType() {
 
     const [practiceError, setPracticeError] = useState(false)
     const [practiceErrorMsg, setPracticeErrorMsg] = useState("")
+    const invalidCharsRegex = /[^a-zA-Z0-9_\-\/ ]/;
+    const invalidCharsGlobal = /[^a-zA-Z0-9_\-\/ ]/g;
 
     const [confirmationDialog, setConfirmationDialog] = useState({
         open: false, title: "", message: "", onConfirm: null,
@@ -112,6 +114,12 @@ export default function PracticeType() {
         if (!practiceName || practiceName.trim() === "") {
             setPracticeError(true)
             setPracticeErrorMsg("The Practice Type field is required.")
+            isValid = false
+        }
+
+        if (invalidCharsRegex.test(practiceName)) {
+            setPracticeError(true)
+            setPracticeErrorMsg("Only letters, numbers, underscore, hyphen, forward slash and spaces are allowed")
             isValid = false
         }
 
@@ -269,7 +277,7 @@ export default function PracticeType() {
                                 placeholder="Enter Practice Type"
                                 value={practiceName}
                                 onChange={(e) => {
-                                    setPracticeName(e.target.value.replace(/^\s+/, ""))
+                                    setPracticeName(e.target.value.replace(invalidCharsGlobal, "").replace(/^\s+/, ""))
                                     if (practiceError) { setPracticeError(false); setPracticeErrorMsg("") }
                                 }}
                                 error={practiceError}

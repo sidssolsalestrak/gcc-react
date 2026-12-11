@@ -33,6 +33,8 @@ export default function LoyaltyType() {
 
     const [loyaltyError, setLoyaltyError] = useState(false)
     const [loyaltyErrorMsg, setLoyaltyErrorMsg] = useState("")
+    const invalidCharsRegex = /[^a-zA-Z0-9_\-\/ ]/;
+    const invalidCharsGlobal = /[^a-zA-Z0-9_\-\/ ]/g;
 
     const [confirmationDialog, setConfirmationDialog] = useState({
         open: false, title: "", message: "", onConfirm: null,
@@ -111,6 +113,11 @@ export default function LoyaltyType() {
         if (!loyaltyName || loyaltyName.trim() === "") {
             setLoyaltyError(true)
             setLoyaltyErrorMsg("The loyalty Name field is required.")
+            isValid = false
+        }
+        if (invalidCharsRegex.test(loyaltyName)) {
+            setLoyaltyError(true)
+            setLoyaltyErrorMsg("Only letters, numbers, underscore, hyphen, forward slash and spaces are allowed")
             isValid = false
         }
 
@@ -268,7 +275,7 @@ export default function LoyaltyType() {
                                 placeholder="Enter loyalty Type"
                                 value={loyaltyName}
                                 onChange={(e) => {
-                                    setLoyaltyName(e.target.value.replace(/^\s+/, ""))
+                                    setLoyaltyName(e.target.value.replace(invalidCharsGlobal, "").replace(/^\s+/, ""))
                                     if (loyaltyError) { setLoyaltyError(false); setLoyaltyErrorMsg("") }
                                 }}
                                 error={loyaltyError}

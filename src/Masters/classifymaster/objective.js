@@ -33,6 +33,9 @@ export default function Objective() {
 
     const [objError, setObjError] = useState(false)
     const [objErrorMsg, setObjErrorMsg] = useState("")
+    // allowed: letters, numbers, underscore, hyphen, forward slash and spaces
+    const invalidCharsRegex = /[^a-zA-Z0-9_\-\/ ]/;
+    const invalidCharsGlobal = /[^a-zA-Z0-9_\-\/ ]/g;
 
     const [confirmationDialog, setConfirmationDialog] = useState({
         open: false, title: "", message: "", onConfirm: null,
@@ -108,19 +111,21 @@ export default function Objective() {
     }
 
     const validateFields = () => {
-        let isValid = true
         setObjError(false); setObjErrorMsg("")
 
         if (!objName || objName.trim() === "") {
             setObjError(true)
             setObjErrorMsg(`The ${objLabel} field is required.`)
-            isValid = false
-        }
-
-        if (!isValid) {
             toast.error("Please fix all mandatory fields")
+            return false
         }
-        return isValid
+        if (invalidCharsRegex.test(objName)) {
+            setObjError(true)
+            setObjErrorMsg("Only letters, numbers, underscore, hyphen, forward slash and spaces are allowed")
+            toast.error("Please fix all mandatory fields")
+            return false
+        }
+        return true
     }
 
     const handleSubmit = async () => {
@@ -271,7 +276,7 @@ export default function Objective() {
                                 placeholder={`Enter ${objLabel}`}
                                 value={objName}
                                 onChange={(e) => {
-                                    setObjName(e.target.value.replace(/^\s+/, ""))
+                                    setObjName(e.target.value.replace(invalidCharsGlobal, "").replace(/^\s+/, ""))
                                     if (objError) { setObjError(false); setObjErrorMsg("") }
                                 }}
                                 error={objError}

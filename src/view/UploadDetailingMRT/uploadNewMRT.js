@@ -48,6 +48,7 @@ function UploadDetailingList() {
   const [userType, setUserType] = useState(null);
   const [doctypeoptions, setDoctypeOptions] = useState([]);
   const [tableData, setTableData] = useState([]);
+  const [tableLoading, setTableLoading] = useState(true);
   const [modifyLoading, setModifyLoading] = useState(false);
   const [mapOpen, setMapOpen] = useState(false);
   const [mapLoading, setMapLoading] = useState(false);
@@ -84,6 +85,7 @@ function UploadDetailingList() {
 
   const fetchDoctypeData = async () => {
     try {
+      setTableLoading(true);
       const response = await api.post("/getdoc_type_det", {
         doc_type_id: doctypeSel,
         id: isMrt ? 1 : 0
@@ -102,6 +104,8 @@ function UploadDetailingList() {
     } catch (err) {
       console.log("Cat type Error", err);
       toast.error("something went wrong Try again!!");
+    } finally {
+      setTableLoading(false);
     }
   };
 
@@ -174,7 +178,7 @@ function UploadDetailingList() {
       ...prev,
       open: true,
       title: "Confirmation",
-      message: "Are you sure you want Delete Detailing?",
+      message: "Are you sure you want Delete this Detailing?",
       confirmText: "OK",
       cancelText: "Close",
       confirmColor: "primary",
@@ -452,7 +456,7 @@ function UploadDetailingList() {
                   navigate(val === 0 ? listPath : `${listPath}/${btoa(String(val))}`);
                 }}
               >
-                <MenuItem value={0}>Select Document</MenuItem>
+                <MenuItem value={0}>Select Document Type</MenuItem>
                 {doctypeoptions.map((val) => (
                   <MenuItem value={val.id} key={val.id}>{val.doc_name}</MenuItem>
                 ))}
@@ -471,6 +475,7 @@ function UploadDetailingList() {
           }}
           data={tableData}
           columns={columns}
+          loading={tableLoading}
         />
       </Box>
 

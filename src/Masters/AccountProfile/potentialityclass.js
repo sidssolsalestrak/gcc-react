@@ -37,6 +37,9 @@ export default function Potentialityclass() {
     const [potErrorMsg, setPotErrorMsg] = useState("")
     const [descError, setDescError] = useState(false)
     const [descErrorMsg, setDescErrorMsg] = useState("")
+    // allowed: letters, numbers, underscore, hyphen, forward slash and spaces
+    const invalidCharsRegex = /[^a-zA-Z0-9_\-\/ ]/;
+    const invalidCharsGlobal = /[^a-zA-Z0-9_\-\/ ]/g;
 
     const [confirmationDialog, setConfirmationDialog] = useState({
         open: false, title: "", message: "", onConfirm: null,
@@ -121,6 +124,10 @@ export default function Potentialityclass() {
         if (!potName || potName.trim() === "") {
             setPotError(true)
             setPotErrorMsg(`The type field is required.`)
+            isValid = false
+        } else if (invalidCharsRegex.test(potName)) {
+            setPotError(true)
+            setPotErrorMsg("Only letters, numbers, underscore, hyphen, forward slash and spaces are allowed")
             isValid = false
         }
 
@@ -288,7 +295,7 @@ export default function Potentialityclass() {
                                 placeholder="Enter Category"
                                 value={potName}
                                 onChange={(e) => {
-                                    setPotName(e.target.value.replace(/^\s+/, ""))
+                                    setPotName(e.target.value.replace(invalidCharsGlobal, "").replace(/^\s+/, ""))
                                     if (potError) { setPotError(false); setPotErrorMsg("") }
                                 }}
                                 error={potError}

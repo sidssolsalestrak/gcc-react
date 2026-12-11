@@ -33,6 +33,8 @@ export default function PerceptionLadder() {
 
     const [plError, setPlError] = useState(false)
     const [plErrorMsg, setPlErrorMsg] = useState("")
+    const invalidCharsRegex = /[^a-zA-Z0-9_\-\/ ]/;
+    const invalidCharsGlobal = /[^a-zA-Z0-9_\-\/ ]/g;
 
     const [confirmationDialog, setConfirmationDialog] = useState({
         open: false, title: "", message: "", onConfirm: null,
@@ -116,10 +118,17 @@ export default function PerceptionLadder() {
             setPlErrorMsg(`The ${plLabel} field is required.`)
             isValid = false
         }
+        if (invalidCharsRegex.test(plName)) {
+            setPlError(true)
+            setPlErrorMsg("Only letters, numbers, underscore, hyphen, forward slash and spaces are allowed")
+            isValid = false
+        }
 
         if (!isValid) {
             toast.error("Please fix all mandatory fields")
         }
+
+
         return isValid
     }
 
@@ -271,7 +280,7 @@ export default function PerceptionLadder() {
                                 placeholder={`Enter ${plLabel}`}
                                 value={plName}
                                 onChange={(e) => {
-                                    setPlName(e.target.value.replace(/^\s+/, ""))
+                                    setPlName(e.target.value.replace(invalidCharsGlobal, "").replace(/^\s+/, ""))
                                     if (plError) { setPlError(false); setPlErrorMsg("") }
                                 }}
                                 error={plError}
