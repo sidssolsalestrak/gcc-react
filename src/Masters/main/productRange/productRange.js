@@ -313,14 +313,16 @@ const ProductRange = () => {
         let id = row?.row?.id
         try {
             setConfirmationDialog(prev => ({ ...prev, loading: true }));
-            const res = await axios.post(`/deleteRange/${id}`);
-            if (res?.data?.success) {
-                showAlert.success(`Successfully Deleted ${pageLabel}`)
-                fetchTableData();
+            const res = await axios.post("/deleteRange", { id })
+            if (res?.data?.code === 1) {
+                showAlert.success(res.data.message)
+            } else {
+                showAlert.error(res.data.message)
             }
-        } catch (error) {
-            console.error(error);
-            showAlert.error(error?.response?.data?.message || "failed to delete")
+            fetchTableData();
+        } catch (err) {
+            console.log("deleteRange error", err)
+            showAlert.error("Something went wrong Try again!!")
         } finally {
             closeConfirmationDialog();
         }

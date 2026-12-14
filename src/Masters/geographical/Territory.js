@@ -6,11 +6,8 @@ import {
 } from "@mui/material";
 import api from "../../services/api";
 import useToast from "../../utils/useToast";
-import PageHeader from "../../utils/PageHeader";
 import { useNavigate, useParams, useLocation } from "react-router-dom";
 import DataTable from "../../utils/dataTable";
-import { LiaTrashAltSolid } from "react-icons/lia";
-import { FaPencilAlt } from "react-icons/fa";
 import ConfirmationDialog from "../../utils/confirmDialog";
 import DeleteIcon from "@mui/icons-material/Delete";
 import { MdOutlineEdit } from "react-icons/md";
@@ -141,7 +138,7 @@ export default function Territory() {
             setTerError(true)
             setTerErrorMsg(`The ${territoryLabel} field is required.`)
             isValid = false
-        }  else if (/[^a-zA-Z0-9_\-\/ ]/.test(terName)) {
+        }  else if (/[^a-zA-Z0-9_/ -]/.test(terName)) {
             setTerError(true)
             setTerErrorMsg("Only letters, numbers, underscore, hyphen, forward slash and spaces are allowed")
             isValid = false
@@ -320,7 +317,7 @@ export default function Territory() {
                             />
                             <TextField label={`${territoryLabel}`} size="small" value={terName}
                                 onChange={(e) => {
-                                    const onlyText = e.target.value.replace(/[^a-zA-Z0-9_\-\/ ]/g, "").replace(/^\s+/, "");
+                                    const onlyText = e.target.value.replace(/[^a-zA-Z0-9_/ -]/g, "").replace(/^\s+/, "");
                                     setTerName(onlyText)
                                     if (terError) { setTerError(false); setTerErrorMsg("") }
                                 }}

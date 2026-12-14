@@ -15,9 +15,7 @@ import useToast from "../../utils/useToast";
 import DeleteIcon from "@mui/icons-material/Delete";
 import { MdOutlineEdit } from "react-icons/md";
 import { useParams, useNavigate, useLocation } from "react-router-dom";
-import PageHeader from "../../utils/PageHeader";
 import ConfirmationDialog from "../../utils/confirmDialog";
-import { useSnackbar } from "notistack";
 import { getMasterPanel } from "../../services/masterPanelService";
 import usePageTitle from '../../services/usePageTitle'
 
@@ -104,7 +102,7 @@ export default function Zone() {
       setZoneErrorMsg(`The ${label}  field is required`);
       return false;
     }
-    const specialChar = /[^a-zA-Z0-9_\-\/ ]/;
+    const specialChar = /[^a-zA-Z0-9_/ -]/;
     if (specialChar.test(zoneName)) {
       setZoneError(true);
       setZoneErrorMsg("Only letters, numbers, underscore, hyphen, forward slash and spaces are allowed");
@@ -306,7 +304,7 @@ const showSubmitConfirmation = () => {
                 required
                 type="text"
                 onChange={(e) => {
-                  const onlyText = e.target.value.replace(/[^a-zA-Z0-9_\-\/ ]/g, "").replace(/^\s+/, "");
+                  const onlyText = e.target.value.replace(/[^a-zA-Z0-9_/ -]/g, "").replace(/^\s+/, "");
                   setZoneName(onlyText);
                   if (zoneError) setZoneError(false);
                 }}

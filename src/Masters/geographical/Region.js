@@ -3,10 +3,7 @@ import Layout from "../../layout";
 import { TextField, Box, Typography, Button, Tabs, Tab, IconButton, Select, InputLabel, MenuItem, FormControl } from "@mui/material";
 import api from "../../services/api";
 import useToast from "../../utils/useToast";
-import PageHeader from "../../utils/PageHeader";
 import { useParams, useNavigate, useLocation } from "react-router-dom";
-import { LiaTrashAltSolid } from "react-icons/lia";
-import { FaPencilAlt } from "react-icons/fa";
 import DataTable from "../../utils/dataTable";
 import ConfirmationDialog from "../../utils/confirmDialog";
 import DeleteIcon from "@mui/icons-material/Delete";
@@ -142,7 +139,7 @@ export default function Region() {
             setRegionError(true)
             setRegionErrMsg(`${regLabel} Name must be at least 3 characters`)
             isValid = false
-        } else if (/[^a-zA-Z0-9_\-\/ ]/.test(regionName)) {
+        } else if (/[^a-zA-Z0-9_/ -]/.test(regionName)) {
             setRegionError(true)
             setRegionErrMsg("Only letters, numbers, underscore, hyphen, forward slash and spaces are allowed")
             isValid = false
@@ -329,7 +326,7 @@ export default function Region() {
                                 helperText={regionErrMsg || ""}
                                 required
                                 onChange={(e) => {
-                                    const onlyText = e.target.value.replace(/[^a-zA-Z0-9_\-\/ ]/g, "").replace(/^\s+/, "");
+                                    const onlyText = e.target.value.replace(/[^a-zA-Z0-9_/ -]/g, "").replace(/^\s+/, "");
                                     setRegionName(onlyText)
                                     if (regionError) { setRegionError(false); setRegionErrMsg("") }
                                 }}
