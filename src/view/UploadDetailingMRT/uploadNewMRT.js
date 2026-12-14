@@ -14,10 +14,12 @@ import {
   DialogTitle,
   DialogContent,
   DialogActions,
-  CircularProgress
+  CircularProgress,
+  IconButton
 } from "@mui/material";
 import { FaEdit, FaTrash, FaRegEye, FaPlus } from "react-icons/fa";
 import { jwtDecode } from "jwt-decode";
+import CloseIcon from "@mui/icons-material/Close";
 import api from "../../services/api";
 import DataTable from "../../utils/dataTable";
 import Layout from "../../layout";
@@ -486,7 +488,12 @@ function UploadDetailingList() {
         maxWidth="lg"
         fullWidth
       >
-        <DialogTitle>Document Detailing Mapping</DialogTitle>
+       <DialogTitle sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", pr: 1 }}>
+            Document Detailing Mapping
+            <IconButton size="small" onClick={handleCloseMap}>
+                <CloseIcon />
+            </IconButton>
+        </DialogTitle>
         <DialogContent dividers>
           <Grid container spacing={2} sx={{ mb: 2, mt: 0 }}>
             <Grid size={{ xs: 12, md: 3 }}>

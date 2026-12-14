@@ -1502,7 +1502,9 @@ function AddNewDetailingMRT() {
                 </DialogActions>
             </Dialog>
 
-            <Dialog open={subUploadOpen} onClose={closeSubUpload} maxWidth="sm" fullWidth>
+            <Dialog open={subUploadOpen} onClose={closeSubUpload} 
+                 PaperProps={{ sx: { maxWidth: 400 } }}  
+                 maxWidth="sm" fullWidth>
                 <DialogTitle>Upload Preview Image</DialogTitle>
                 <DialogContent dividers>
                     <Button
@@ -1514,7 +1516,7 @@ function AddNewDetailingMRT() {
                         startIcon={<CloudUploadIcon />}
                         sx={{
                             width: "100%",
-                            maxWidth: 260,
+                            maxWidth: 200,
                             justifyContent: "flex-start",
                             textTransform: "none",
                             position: "relative",
@@ -1635,7 +1637,12 @@ function AddNewDetailingMRT() {
                 maxWidth="lg"
                 fullWidth
             >
-                <DialogTitle>Document Detailing Mapping</DialogTitle>
+               <DialogTitle sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", pr: 1 }}>
+                    Document Detailing Mapping
+                    <IconButton size="small" onClick={handleCloseMap}>
+                        <CloseIcon />
+                    </IconButton>
+                </DialogTitle>
                 <DialogContent dividers>
                     <Grid container spacing={2} sx={{ mb: 2, mt: 0 }}>
                         <Grid size={{ xs: 12, md: 3 }}>

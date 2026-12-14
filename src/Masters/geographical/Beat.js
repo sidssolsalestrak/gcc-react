@@ -6,11 +6,8 @@ import {
 } from "@mui/material";
 import api from "../../services/api";
 import { useSnackbar } from "notistack";
-import PageHeader from "../../utils/PageHeader";
 import { useNavigate, useParams, useLocation } from "react-router-dom";
 import DataTable from "../../utils/dataTable";
-import { LiaTrashAltSolid } from "react-icons/lia";
-import { FaPencilAlt } from "react-icons/fa";
 import ConfirmationDialog from "../../utils/confirmDialog";
 import DeleteIcon from "@mui/icons-material/Delete";
 import { MdOutlineEdit } from "react-icons/md";
@@ -28,6 +25,7 @@ export default function Beat() {
     const [selTerritory, setSelTerritory] = useState("0")
     const [selArea, setSelArea] = useState("0")
     const [hdnSelTerritory, setHdnSelTerritory] = useState("0")
+    // eslint-disable-next-line
     const [hdnSelArea, setHdnSelArea] = useState("0")
     const [beatName, setBeatName] = useState("")
     const [hdnBeatName, setHdnBeatName] = useState("")
@@ -198,7 +196,8 @@ export default function Beat() {
             setBeatError(true)
             setBeatErrorMsg(`The ${beatLabel}  field is required.`)
             isValid = false
-        }  else if (/[^a-zA-Z0-9_\-\/ ]/.test(beatName)) {
+        }  
+        else if (/[^a-zA-Z0-9_/ -]/.test(beatName)) {
             setBeatError(true)
             setBeatErrorMsg("Only letters, numbers, underscore, hyphen, forward slash and spaces are allowed")
             isValid = false
@@ -414,7 +413,7 @@ export default function Beat() {
                                 size="small"
                                 value={beatName}
                                 onChange={(e) => {
-                                    const onlyText = e.target.value.replace(/[^a-zA-Z0-9_\-\/ ]/g, "").replace(/^\s+/, "");
+                                    const onlyText = e.target.value.replace(/[^a-zA-Z0-9_/ -]/g, "").replace(/^\s+/, "");
                                     setBeatName(onlyText)
                                     if (beatError) { setBeatError(false); setBeatErrorMsg("") }
                                 }}

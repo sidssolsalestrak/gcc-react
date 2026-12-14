@@ -3,11 +3,8 @@ import Layout from "../../layout";
 import { TextField, Box, Typography, Button, Tabs, Tab, IconButton, Autocomplete } from "@mui/material";
 import api from "../../services/api";
 import useToast from "../../utils/useToast";
-import PageHeader from "../../utils/PageHeader";
 import { useNavigate, useParams, useLocation } from "react-router-dom";
 import DataTable from "../../utils/dataTable";
-import { LiaTrashAltSolid } from "react-icons/lia";
-import { FaPencilAlt } from "react-icons/fa";
 import ConfirmationDialog from "../../utils/confirmDialog";
 import DeleteIcon from "@mui/icons-material/Delete";
 import { MdOutlineEdit } from "react-icons/md";
@@ -140,7 +137,8 @@ export default function Area() {
             setAreaError(true)
             setAreaErrorMsg(`The ${areaLabel}  field is required.`)
             isValid = false
-        } else if (/[^a-zA-Z0-9_\-\/ ]/.test(areaName)) {
+        } 
+        else if (/[^a-zA-Z0-9_/ -]/.test(areaName)) {
             setAreaError(true)
             setAreaErrorMsg("Only letters, numbers, underscore, hyphen, forward slash and spaces are allowed")
             isValid = false
@@ -323,7 +321,7 @@ export default function Area() {
                             />
                             <TextField label={`${areaLabel}`} size="small" value={areaName}
                                 onChange={(e) => {
-                                    const onlyText = e.target.value.replace(/[^a-zA-Z0-9_\-\/ ]/g, "").replace(/^\s+/, "");
+                                    const onlyText = e.target.value.replace(/[^a-zA-Z0-9_/ -]/g, "").replace(/^\s+/, "");
                                     setAreaName(onlyText)
                                     if (areaError) { setAreaError(false); setAreaErrorMsg("") }
                                 }}
