@@ -561,7 +561,7 @@ function AddUser() {
 
   const getUserDetails = async (typesList = userTypes) => {
     try {
-      const res = await axios.post("/getUserData", { id: id });
+      const res = await axios.post("/userList", { userId: id });
       if (res.data.status === 200 && res.data.data?.length > 0) {
         const d = res.data.data[0];
 

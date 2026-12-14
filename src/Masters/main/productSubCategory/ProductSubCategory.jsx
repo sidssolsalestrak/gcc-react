@@ -411,7 +411,7 @@ const ProductSubCategory = () => {
         if (fieldConfig["Product Category"]?.show) {
             cols.push({
                 field: "cat_name",
-                headerName: `${fieldConfig["Product Category"]?.label || catLabel} Name`,
+                headerName: `${fieldConfig["Product Category"]?.label || catLabel}`,
                 filterable: true,
                 sortable: true,
                  width:30,
@@ -627,12 +627,14 @@ const ProductSubCategory = () => {
                                 {fieldConfig["Sub Category Color"]?.show && (
                                 <TextField
                                     value={formData.subcolor}
-                                    onChange={(e) => formDataChange("subcolor", e.target.value)}
+                                    onChange={(e) =>{
+                                         const onlyText = e.target.value.replace(/[^a-zA-Z0-9_\-#\/ ]/g, "").replace(/^\s+/, "");
+                                         formDataChange("subcolor", onlyText)
+                                    }}
                                     required={fieldConfig["Sub Category Color"]?.required}
                                     size='small'
                                     variant='outlined'
                                     label={fieldConfig["Sub Category Color"]?.label || `${subCatLabel} Color`}
-                                    InputLabelProps={{ shrink: true }}
                                     error={!!validation.subcolor}
                                     helperText={validation.subcolor && <span style={{ color: "#d32f2f", fontSize: "9px" }}>{validation.subcolor}</span>} />
                              )}

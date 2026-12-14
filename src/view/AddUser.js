@@ -58,6 +58,8 @@ const REPORT_TO_RULES = {
   4: HO_TYPES,
   5: MKT_TYPES,
   17: MKT_TYPES,
+  7: { except: [9, 11] },
+  12: [1, 2, 3, 4],
   9: "ALL",
   11: "ALL",
   6: { except: [9, 11] },
@@ -164,6 +166,7 @@ function AddUser() {
   const [businessUnits, setBusinessUnits] = useState([]); // options
   const [selectedBU, setSelectedBU] = useState([]); // selected
   const [userTypes, setUserTypes] = useState([]);
+  const [reportingTypes, setReportingTypes] = useState([]);
   const [departments, setDepartments] = useState([]);
   const [designations, setDesignations] = useState([]);
   const [titles, setTitles] = useState([]);
@@ -231,9 +234,7 @@ function AddUser() {
   const [grossSalary, setGrossSalary] = useState("");
 
   const [otherRef, setOtherRef] = useState("");
-
   const [mngType, setMngType] = useState(0);
-
   const [showZone, setShowZone] = useState(false);
   const [showRegion, setShowRegion] = useState(false);
   const [showArea, setShowArea] = useState(false);
@@ -253,7 +254,6 @@ function AddUser() {
 
   const [planSubCutoff, setPlanSubCutoff] = useState("0");
   const [psDay, setPsDay] = useState("");
-
   const [planApproval, setPlanApproval] = useState("0");
 
   // ---- fields taken over from the PHP addUsers page (Excel table_column_name in comments) ----
@@ -336,16 +336,16 @@ function AddUser() {
   const req = (key) => !!fieldConfig[key]?.show && !!fieldConfig[key]?.required;
 
   // labels derived from masterPanel + master_label_mas alias, with fallbacks
- const userLabel = "Users"; // no "Users" module row in getmasterLabelMas
-const userTypeLabel = lbl("User Type", "User Type");
-const departmentLabel = lbl("Department", "Department");
-const zonelabel = lbl("Zone", "Zone");
-const regLabel = lbl("Region", "Region");
-const areaLabel = lbl("Area", "Area");
-const territoryLabel = lbl("Territory", "Territory");
-const desigLabel = lbl("Designation", "Designation");
-const businessLabel = lbl("Business Unit", "Business Unit");
-usePageTitle(`${userLabel} Master`);
+  const userLabel = "Users"; // no "Users" module row in getmasterLabelMas
+  const userTypeLabel = lbl("User Type", "User Type");
+  const departmentLabel = lbl("Department", "Department");
+  const zonelabel = lbl("Zone", "Zone");
+  const regLabel = lbl("Region", "Region");
+  const areaLabel = lbl("Area", "Area");
+  const territoryLabel = lbl("Territory", "Territory");
+  const desigLabel = lbl("Designation", "Designation");
+  const businessLabel = lbl("Business Unit", "Business Unit");
+  usePageTitle(`${userLabel} Master`);
 
   // ---------------- DYNAMIC FORM ----------------
   useEffect(() => {
@@ -442,6 +442,18 @@ usePageTitle(`${userLabel} Master`);
     }
     return [];
   };
+
+  const getReportingTypes = async () => {
+  try {
+    const res = await axios.post("/getReportingUsers");
+    if (res.data.status === 200) setReportingTypes(res.data.data || []);
+  } catch (err) {
+    console.error(
+      "Reporting Types API error:",
+      err.response?.data || err.message,
+    );
+  }
+};
 
   const getUserDropdown = async () => {
     try {
@@ -544,7 +556,7 @@ usePageTitle(`${userLabel} Master`);
 
   const getUserDetails = async (typesList = userTypes) => {
     try {
-      const res = await axios.post("/getUserData", { id: id });
+      const res = await axios.post("/userList", { userId: id });
       if (res.data.status === 200 && res.data.data?.length > 0) {
         const d = res.data.data[0];
 
@@ -577,7 +589,7 @@ usePageTitle(`${userLabel} Master`);
 
         setHQ(d.hq_name || "");
         setSelectedReportType(d.rep_to_type || "");
-        setSelectedReportTo(d.repto_user_id || "");
+        setSelectedReportTo(d.repto_id || "");
 
         // Direct Manager (set after handleUserTypeChange, which resets them)
         setDrMgrType(d.dr_mgr_type || "");
@@ -636,7 +648,7 @@ usePageTitle(`${userLabel} Master`);
         setDeactivateType(String(d.deact_type || "0"));
         setDeactivateRemarks(d.deact_rem || "");
         setExistingPass(d.user_pass || null);
-        setFlag(d.id > 0 ? 1 : 0);
+        setFlag(d.user_id > 0 ? 1 : 0);
 
         // These come from `d` (getUserData response) directly — kept outside
         // the zone/region/area/territory/beat API block below so they're
@@ -742,7 +754,7 @@ usePageTitle(`${userLabel} Master`);
               : "",
           hq: d.hq_name || "",
           selectedReportType: d.rep_to_type || "",
-          selectedReportTo: d.repto_user_id || "",
+          selectedReportTo: d.repto_id || "",
           drMgrType: d.dr_mgr_type || "",
           drMgrId: d.dr_mgr_id || "",
           employeeType: d.emp_type_id || "",
@@ -868,6 +880,7 @@ usePageTitle(`${userLabel} Master`);
     const init = async () => {
       await getBusinessUnit();
       const types = await getUserTypes();
+      await getReportingTypes();
       await getUserDropdown();
       await getZoneMas();
       await getEmpDropdowns();
@@ -981,7 +994,7 @@ usePageTitle(`${userLabel} Master`);
   };
 
   const territoryLevel = getLevel(selectedType);
-  const reportToTypeOptions = getReportToTypes(selectedType, userTypes);
+  const reportToTypeOptions = getReportToTypes(selectedType, reportingTypes);
 
   /* ---------- validation: only fields that are shown AND mandatory in master_label_mas ---------- */
   const validate = () => {
