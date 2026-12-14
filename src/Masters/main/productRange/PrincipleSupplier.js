@@ -308,9 +308,6 @@ const PrincipleSupplier = () => {
         navigate(`/masters/principle_supplier/${btoa(encodeId)}`)
     }
 
-    const clearData = () => {
-        navigate(`/masters/principle_supplier`)
-    }
 
     useEffect(() => {
         fetchTableData();
@@ -325,6 +322,7 @@ const PrincipleSupplier = () => {
         }
         setValue('1');
         getEditData(decodedId);
+     // eslint-disable-next-line
     }, [decodedId]);
 
     const isEdited =
@@ -362,13 +360,19 @@ const PrincipleSupplier = () => {
                             <Box sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
                                 <TextField
                                     value={formData.code}
-                                    onChange={(e) => formDataChange("code", e.target.value)}
+                                    onChange={(e) => {
+                                        const onlyText = e.target.value.replace(/[^a-zA-Z0-9_/ -]/g, "").replace(/^\s+/, "");
+                                        formDataChange("code", onlyText)
+                                    }}
                                     required size='small' placeholder={`Enter ${supLabel} Code`}
                                     variant='outlined' label={`${supLabel} Code`} error={!!validation.code}
                                     helperText={validation.code && <span style={{ color: "#d32f2f", fontSize: "9px" }}>{validation.code}</span>} />
                                 <TextField
                                     value={formData.name}
-                                    onChange={(e) => formDataChange("name", e.target.value)}
+                                    onChange={(e) => {
+                                        const onlyText = e.target.value.replace(/[^a-zA-Z0-9_/ -]/g, "").replace(/^\s+/, "");
+                                        formDataChange("name", onlyText)
+                                    }}
                                     required size='small' placeholder={`Enter ${supLabel} Name`}
                                     variant='outlined' label={`${supLabel} Name`} error={!!validation.name}
                                     helperText={validation.name && <span style={{ color: "#d32f2f", fontSize: "9px" }}>{validation.name}</span>} />

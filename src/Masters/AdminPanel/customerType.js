@@ -271,7 +271,8 @@ export default function CustomerType() {
                                 placeholder={`Enter ${cusLabel}`}
                                 value={cusName}
                                 onChange={(e) => {
-                                    setCusName(e.target.value.replace(/^\s+/, ""))
+                                    const onlyText = e.target.value.replace(/[^a-zA-Z0-9_/ -]/g, "").replace(/^\s+/, "")
+                                    setCusName(onlyText)
                                     if (cusError) { setCusError(false); setCusErrorMsg("") }
                                 }}
                                 error={cusError}
