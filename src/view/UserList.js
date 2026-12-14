@@ -169,6 +169,7 @@ function UserList() {
     cancelText: "Cancel",
     confirmColor: "primary",
   });
+  const [userTypesLoaded, setUserTypesLoaded] = useState(false);
 
   const showConfirmationDialog = (config) => {
     setConfirmationDialog((prev) => ({ ...prev, ...config, open: true }));
@@ -221,6 +222,8 @@ function UserList() {
       setUserTypeList(res.data.data || []);
     } catch (err) {
       console.log("fetchuser type err", err);
+    }finally{
+      setUserTypesLoaded(true);
     }
   };
 
@@ -360,20 +363,22 @@ function UserList() {
     );
   };
 
+  const buildPayload = () => ({
+  userType: decodedParams.userType || 0,
+  dept: decodedParams.dept || 0,
+  zone: decodedParams.zone || 0,
+  region: decodedParams.region || 0,
+  area: decodedParams.area || 0,
+  territory: decodedParams.territory || 0,
+  channel: decodedParams.channel || 0,
+  allowedUserTypes: userTypeList.map((u) => u.id), // ids shown in the dropdown
+});
+
   // ---------------- AUTO LOAD TABLE ----------------
   useEffect(() => {
-    const payload = {
-      userType: decodedParams.userType || 0,
-      dept: decodedParams.dept || 0,
-      zone: decodedParams.zone || 0,
-      region: decodedParams.region || 0,
-      area: decodedParams.area || 0,
-      territory: decodedParams.territory || 0,
-      channel: decodedParams.channel || 0,
-    };
-
-    fetchTable(payload);
-  }, [params]);
+  if (!userTypesLoaded) return; // wait so "All" doesn't fire with an empty list
+  fetchTable(buildPayload());
+}, [params, userTypesLoaded, userTypeList]);
 
   const fetchTable = async (payload) => {
     try {
@@ -393,19 +398,7 @@ function UserList() {
     }
   };
 
-  // Re-fetch the table using the currently decoded route params (used after
-  // deactivate/delete so the row's status updates without a manual reload).
-  const refreshTable = () => {
-    fetchTable({
-      userType: decodedParams.userType || 0,
-      dept: decodedParams.dept || 0,
-      zone: decodedParams.zone || 0,
-      region: decodedParams.region || 0,
-      area: decodedParams.area || 0,
-      territory: decodedParams.territory || 0,
-      channel: decodedParams.channel || 0,
-    });
-  };
+ const refreshTable = () => fetchTable(buildPayload());
 
   // ---------------- TABLE ----------------
   const formatDate = (date) => {
@@ -561,7 +554,6 @@ function UserList() {
         );
       },
     },
-
     {
       field: "action",
       headerName: "Action",
@@ -662,7 +654,7 @@ function UserList() {
       setDialogActiveStat(0);
       setDeactivateErrors({});
 
-      let response = await api.post("/getUserData", { id: row.user_id });
+      let response = await api.post("/userList", { userId: row.user_id });
       let resUserData = Array.isArray(response.data.data)
         ? response.data.data
         : [];
@@ -765,7 +757,7 @@ function UserList() {
       setModifyLoading(true);
 
       const payload = {
-        user_id: dialogData[0]?.id,
+        user_id: dialogData[0]?.user_id,
         dor: relievingDate,
         deact_type: deactivateType,
         deactRemarks: deactivateRemarks,
@@ -809,7 +801,7 @@ function UserList() {
     try {
       setModifyLoading(true);
 
-      const res = await api.post("/logoutApp", { user_id: dialogData[0]?.id });
+      const res = await api.post("/logoutApp", { user_id: dialogData[0]?.user_id });
 
       if (res.data.success) {
         const name =
@@ -817,8 +809,8 @@ function UserList() {
         toast.success(`${name} has been Logged Out!`);
 
         // Refresh dialog data to reflect updated app_stat
-        const response = await api.post("/getUserData", {
-          id: dialogData[0]?.id,
+        const response = await api.post("/userList", {
+          userId: dialogData[0]?.user_id,
         });
         const resUserData = Array.isArray(response.data.data)
           ? response.data.data

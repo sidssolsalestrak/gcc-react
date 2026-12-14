@@ -47,30 +47,30 @@ function UserLog() {
 
   // labels derived from masterPanel with fallbacks
   const userLabel = "Users"; // no "Users" module row in getmasterLabelMas
-const userTypeLabel = lbl("User Type", "User Type");
-const desigLabel = lbl("Designation", "Designation");
-const nameLabel = lbl("First Name", "Name");
-usePageTitle(`${userLabel} Log`);
+  const userTypeLabel = lbl("User Type", "User Type");
+  const desigLabel = lbl("Designation", "Designation");
+  const nameLabel = lbl("First Name", "Name");
+  usePageTitle(`${userLabel} Log`);
 
   useEffect(() => {
-  const loadDynamicForm = async () => {
-    try {
-      const res = await api.post("/getmasterLabelMas", {
-        moduletype: USER_MASTER_ID,
-      });
-      let config = {};
-      (res.data?.data || []).forEach((item) => {
-        config[String(item.label_name).trim()] = {
-          label: String(item.alias_label_name || item.label_name).trim(),
-        };
-      });
-      setFieldConfig(config);
-    } catch (err) {
-      console.error(err);
-    }
-  };
-  loadDynamicForm();
-}, []);
+    const loadDynamicForm = async () => {
+      try {
+        const res = await api.post("/getmasterLabelMas", {
+          moduletype: USER_MASTER_ID,
+        });
+        let config = {};
+        (res.data?.data || []).forEach((item) => {
+          config[String(item.label_name).trim()] = {
+            label: String(item.alias_label_name || item.label_name).trim(),
+          };
+        });
+        setFieldConfig(config);
+      } catch (err) {
+        console.error(err);
+      }
+    };
+    loadDynamicForm();
+  }, []);
 
   const decode = (val) => {
     try {
@@ -179,6 +179,7 @@ usePageTitle(`${userLabel} Log`);
       fetchTable();
     } else {
       setTableData([]);
+      setTableLoading(false);
     }
   }, [params]);
 
@@ -489,8 +490,8 @@ usePageTitle(`${userLabel} Log`);
               >
                 <MenuItem value={0}>All</MenuItem>
                 {userList.map((u) => (
-                  <MenuItem key={u.id} value={u.id}>
-                    {u.first_name} {u.last_name || ""}
+                  <MenuItem key={u.user_id} value={u.user_id}>
+                    {u.user_name}
                   </MenuItem>
                 ))}
               </Select>
