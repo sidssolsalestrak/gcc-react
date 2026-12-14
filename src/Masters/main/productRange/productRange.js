@@ -185,7 +185,7 @@ const ProductRange = () => {
             } else if (!isEmpty(formData.rangeName) && formData.rangeName.trim().length < 3) {
                 newValidations.rangeName = `${rangeLabel} must be at least 3 characters`;
                 isValid = false;
-            } else if (!isEmpty(formData.rangeName) && /[^a-zA-Z0-9_\-\/ ]/.test(formData.rangeName)) {
+            } else if (!isEmpty(formData.rangeName) && /[^a-zA-Z0-9_/ -]/.test(formData.rangeName)) {
                 newValidations.rangeName = "Only letters, numbers, underscore, hyphen, forward slash and spaces are allowed";
                 isValid = false;
             }
@@ -384,6 +384,7 @@ const ProductRange = () => {
         }
 
         return cols;
+    // eslint-disable-next-line
     }, [fieldConfig, buOption, accStat, rangeLabel, buLabel, pageLabel]);
 
     const fetchTableData = async () => {
@@ -418,6 +419,7 @@ const ProductRange = () => {
         }
         setValue('1');
         getEditData(decodedId);
+    // eslint-disable-next-line
     }, [decodedId]);
 
     const isEdited =
@@ -472,7 +474,7 @@ const ProductRange = () => {
                                     <TextField
                                         value={formData.rangeName}
                                         onChange={(e) => {
-                                            const onlyText = e.target.value.replace(/[^a-zA-Z0-9_\-\/ ]/g, "").replace(/^\s+/, "");
+                                            const onlyText = e.target.value.replace(/[^a-zA-Z0-9_/ -]/g, "").replace(/^\s+/, "");
                                             formDataChange("rangeName", onlyText)
                                         }}
                                         required={fieldConfig["Product Range"]?.required}

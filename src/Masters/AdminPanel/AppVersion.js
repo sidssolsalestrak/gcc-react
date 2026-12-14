@@ -447,7 +447,7 @@ export default function AppVersion() {
                   placeholder={`${masterPanel["APVR"] || "App Version"}`}
                   size="small"
                   required
-                  onChange={(e) => setAppVersion(e.target.value)}
+                  onChange={(e) => setAppVersion(e.target.value.replace(/^\s+/, ""))}
                   error={!!versionTypeErr}
                   helperText={
                     versionTypeErr
@@ -463,7 +463,7 @@ export default function AppVersion() {
                   placeholder="Build"
                   size="small"
                   required
-                  onChange={(e) => setAppBuild(e.target.value)}
+                  onChange={(e) => setAppBuild(e.target.value.replace(/^\s+/, ""))}
                   error={!!buildTypeErr}
                   helperText={
                     buildTypeErr ? "The App Build field is required." : ""

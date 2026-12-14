@@ -1249,7 +1249,7 @@ function AddNewDetailingMRT() {
                             size="small"
                             name="title"
                             value={form.title}
-                            onChange={handleChange}
+                            onChange={(e) => handleChange({ target: { name: "title", value: e.target.value.replace(/^\s+/, "") } })}
                             error={Boolean(errors.title)}
                             helperText={errors.title}
                         />
