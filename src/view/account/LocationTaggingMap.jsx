@@ -7,13 +7,16 @@ import { GOOGLE_MAPS_LIBRARIES } from "../../utils/googleMapsConfig";
 const DEFAULT_LAT = 19.076090;
 const DEFAULT_LNG = 72.877426;
 
-export function LocationTaggingMap({ initialLat, initialLng, onLocationSelect }) {
+export function LocationTaggingMap({ initialLat, initialLng, initialAddress = "", onLocationSelect }) {
   const [markerPos, setMarkerPos] = useState(null);
   const [center, setCenter] = useState({ lat: DEFAULT_LAT, lng: DEFAULT_LNG });
-  const [searchValue, setSearchValue] = useState("");
+  const [searchValue, setSearchValue] = useState(initialAddress || "");
   const mapRef = useRef(null);
-  const inputRef = useRef(null);          // ← ref to the actual <input> DOM node
-  const autocompleteRef = useRef(null);   // ← holds the google.maps.places.Autocomplete instance
+  const inputRef = useRef(null);
+  const autocompleteRef = useRef(null);
+  const lastEmittedRef = useRef("");
+  const onSelectRef = useRef(onLocationSelect);
+  onSelectRef.current = onLocationSelect;
 
   const { isLoaded, loadError } = useJsApiLoader({
     googleMapsApiKey: process.env.REACT_APP_API_KEY,
@@ -27,12 +30,12 @@ export function LocationTaggingMap({ initialLat, initialLng, onLocationSelect })
     !isNaN(parsedLat) && parsedLat !== 0 &&
     !isNaN(parsedLng) && parsedLng !== 0;
 
-  // ── KEY FIX: watch initialLat/initialLng changes
-  // Dialog opens → props update from "0" to real coords → this fires
   useEffect(() => {
     if (!isLoaded) return;
 
     if (hasValidCoords) {
+      if (lastEmittedRef.current === `${parsedLat},${parsedLng}`) return;
+
       const pos = { lat: parsedLat, lng: parsedLng };
 
       setMarkerPos(pos);
@@ -43,13 +46,24 @@ export function LocationTaggingMap({ initialLat, initialLng, onLocationSelect })
         mapRef.current.setZoom(14);
       }
 
-      if (onLocationSelect) {
-        onLocationSelect(String(parsedLat), String(parsedLng));
+      if (initialAddress) {
+        lastEmittedRef.current = `${parsedLat},${parsedLng}`;
+        setSearchValue(initialAddress);
+        if (onSelectRef.current) onSelectRef.current(String(parsedLat), String(parsedLng), initialAddress);
+        return;
       }
+
+      new window.google.maps.Geocoder().geocode({ location: pos }, (results, status) => {
+        const address = status === "OK" && results && results[0] ? results[0].formatted_address : "";
+        lastEmittedRef.current = `${parsedLat},${parsedLng}`;
+        setSearchValue(address);
+        if (onSelectRef.current) onSelectRef.current(String(parsedLat), String(parsedLng), address);
+      });
     } else {
       const defaultPos = { lat: DEFAULT_LAT, lng: DEFAULT_LNG };
       setCenter(defaultPos);
       setMarkerPos(null);
+      setSearchValue("");
 
       if (mapRef.current) {
         mapRef.current.panTo(defaultPos);
@@ -57,17 +71,13 @@ export function LocationTaggingMap({ initialLat, initialLng, onLocationSelect })
     }
   }, [isLoaded, initialLat, initialLng]);
 
-  // ── Manually initialize Places Autocomplete on the real input node ──
   useEffect(() => {
     if (!isLoaded || !inputRef.current) return;
     if (!window.google || !window.google.maps || !window.google.maps.places) return;
-
-    // Avoid double-initializing if this effect re-runs
     if (autocompleteRef.current) return;
 
     const autocomplete = new window.google.maps.places.Autocomplete(inputRef.current, {
       fields: ["geometry", "formatted_address", "name"],
-      // componentRestrictions: { country: "in" }, // optional: bias to a country
     });
 
     autocompleteRef.current = autocomplete;
@@ -75,30 +85,26 @@ export function LocationTaggingMap({ initialLat, initialLng, onLocationSelect })
     const listener = autocomplete.addListener("place_changed", () => {
       const place = autocomplete.getPlace();
 
-      if (!place || !place.geometry || !place.geometry.location) {
-        // no valid place picked (e.g. user hit Enter without selecting a suggestion)
-        return;
-      }
+      if (!place || !place.geometry || !place.geometry.location) return;
 
       const newLat = place.geometry.location.lat();
       const newLng = place.geometry.location.lng();
       const pos = { lat: newLat, lng: newLng };
+      const address = place.formatted_address || place.name || "";
 
+      lastEmittedRef.current = `${newLat},${newLng}`;
       setMarkerPos(pos);
       setCenter(pos);
-      setSearchValue(place.formatted_address || place.name || "");
+      setSearchValue(address);
 
       if (mapRef.current) {
         mapRef.current.panTo(pos);
         mapRef.current.setZoom(16);
       }
 
-      if (onLocationSelect) {
-        onLocationSelect(String(newLat), String(newLng));
-      }
+      if (onSelectRef.current) onSelectRef.current(String(newLat), String(newLng), address);
     });
 
-    // cleanup on unmount
     return () => {
       window.google.maps.event.removeListener(listener);
       autocompleteRef.current = null;
@@ -109,9 +115,15 @@ export function LocationTaggingMap({ initialLat, initialLng, onLocationSelect })
     const newLat = e.latLng.lat();
     const newLng = e.latLng.lng();
     const pos = { lat: newLat, lng: newLng };
+    lastEmittedRef.current = `${newLat},${newLng}`;
     setMarkerPos(pos);
     setCenter(pos);
-    if (onLocationSelect) onLocationSelect(String(newLat), String(newLng));
+
+    new window.google.maps.Geocoder().geocode({ location: pos }, (results, status) => {
+      const address = status === "OK" && results && results[0] ? results[0].formatted_address : "";
+      setSearchValue(address);
+      if (onSelectRef.current) onSelectRef.current(String(newLat), String(newLng), address);
+    });
   };
 
   if (loadError) return (
@@ -129,15 +141,12 @@ export function LocationTaggingMap({ initialLat, initialLng, onLocationSelect })
 
   return (
     <Box>
-      {/* ── Inline fix: Google's .pac-container renders in document.body and can
-          get hidden behind MUI Dialog's backdrop/paper (z-index ~1300) ── */}
       <style>{`
         .pac-container {
           z-index: 1400 !important;
         }
       `}</style>
 
-      {/* ── Address Search Box ── */}
       <Box sx={{ px: 2, py: 1.5, bgcolor: "#fff", borderBottom: "1px solid #eee" }}>
         <TextField
           fullWidth
@@ -145,7 +154,7 @@ export function LocationTaggingMap({ initialLat, initialLng, onLocationSelect })
           placeholder="Search for an address to tag..."
           value={searchValue}
           onChange={(e) => setSearchValue(e.target.value)}
-          inputRef={inputRef}   // ← forwards to the native <input>
+          inputRef={inputRef}
           InputProps={{
             startAdornment: (
               <InputAdornment position="start">
@@ -172,7 +181,6 @@ export function LocationTaggingMap({ initialLat, initialLng, onLocationSelect })
         }}
         onLoad={(map) => {
           mapRef.current = map;
-          // ── on load, immediately pan to correct coords
           if (hasValidCoords) {
             map.panTo({ lat: parsedLat, lng: parsedLng });
             map.setZoom(14);

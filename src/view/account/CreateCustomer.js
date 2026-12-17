@@ -336,6 +336,7 @@ function CreateCustomer() {
   const [expandedClinics, setExpandedClinics] = useState({});
   const [originalSnapshot, setOriginalSnapshot] = useState(null);
   const [originalClinics, setOriginalClinics] = useState(null);
+  const [selectedAddress, setSelectedAddress] = useState("");
   const [confirm, setConfirm] = useState({
     open: false, title: "", message: "", onConfirm: null,
     confirmText: "OK", cancelText: "Cancel", confirmColor: "primary",
@@ -709,6 +710,7 @@ function CreateCustomer() {
       ret_lic_2_valid_to: isVisible("Retail Lic.2 Valid upto") && !form.retNA ? (form.retLic2To || null) : null,
       customerLatitude: form.customerLatitude || 0,
       customerLongitude: form.customerLongitude || 0,
+      customerLocationAddress: form.customerAddress || null,
       brandSubCatID, brandFocus, brandRemainder, competitorBrands, prescribedBrands,
       competitor_subcat_id: isVisible("Competitor Mapping") ? competitorRows.map((r) => r.subcat_id || 0) : [],
       competitor_prod_id: isVisible("Competitor Mapping") ? competitorRows.map((r) => r.pid || 0) : [],
@@ -1162,6 +1164,7 @@ function CreateCustomer() {
 
   const handleOpenMap = () => {
     setSelectedLocation({ latitude: form.customerLatitude || "0", longitude: form.customerLongitude || "0" });
+    setSelectedAddress(form.customerAddress || "");
     setMapDialogOpen(true);
   };
 
@@ -1174,7 +1177,7 @@ function CreateCustomer() {
     }
     setLocationTagged(true);
     setMapDialogOpen(false);
-    setForm((f) => ({ ...f, customerLatitude: String(lat), customerLongitude: String(lng) }));
+    setForm((f) => ({ ...f, customerLatitude: String(lat), customerLongitude: String(lng),  customerAddress: selectedAddress }));
     clearErr("location");
   };
 
@@ -1274,6 +1277,7 @@ function CreateCustomer() {
           anniversaryNA: d.wedding_stat === 1,
           customerLatitude: "0",
           customerLongitude: "0",
+          customerAddress: "",
           cusCode: d.cus_code || "",
           amtCode: d.amt_cus_code || "",
           pisplCode: d.pispl_cus_code || "",
@@ -1359,11 +1363,18 @@ function CreateCustomer() {
             compResponses.forEach((cRes, index) => {
               const brand = loadedBrandData[index];
               const backendProducts = cRes.data.data?.products || [];
+              const seenPids = new Set();
               const rowsForThisBrand = backendProducts
-                .filter((p) =>
-                  Number(p.prod_qty) > 0 || Number(p.comp_id_1) > 0 || Number(p.comp_id_2) > 0 ||
-                  Number(p.comp_id_3) > 0 || Number(p.oth_qty) > 0 || (p.other_name && p.other_name.trim() !== "")
-                )
+                .filter((p) => {
+                  const pidKey = String(p.pid);
+                  if (seenPids.has(pidKey)) return false;
+                  const hasData =
+                    Number(p.prod_qty) > 0 || Number(p.comp_id_1) > 0 || Number(p.comp_id_2) > 0 ||
+                    Number(p.comp_id_3) > 0 || Number(p.oth_qty) > 0 || (p.other_name && p.other_name.trim() !== "");
+                  if (!hasData) return false;
+                  seenPids.add(pidKey);
+                  return true;
+                })
                 .map((p) => ({
                   pid: p.pid, subcat_id: brand.subCatId, prod_qty: p.prod_qty || 0,
                   comp_id_1: p.comp_id_1 ? String(p.comp_id_1) : "0", comp_id_1_qty: p.comp_id_1_qty || 0,
@@ -1393,6 +1404,7 @@ function CreateCustomer() {
 
           loadedForm.customerLatitude = String(lat);
           loadedForm.customerLongitude = String(long);
+          loadedForm.customerAddress = firstClinic.gps_addr || "";
           loadedForm.potentiality = String(firstClinic.p_class_id || "1");
           loadedForm.loyalty = String(firstClinic.l_class_id || "");
           loadedForm.frequency = String(firstClinic.cus_visit_freq || "");
@@ -1401,6 +1413,7 @@ function CreateCustomer() {
             ...prev,
             customerLatitude: loadedForm.customerLatitude,
             customerLongitude: loadedForm.customerLongitude,
+            customerAddress: loadedForm.customerAddress,
             potentiality: loadedForm.potentiality,
             loyalty: loadedForm.loyalty,
             frequency: loadedForm.frequency,
@@ -2194,11 +2207,15 @@ function CreateCustomer() {
           <IconButton onClick={() => setMapDialogOpen(false)}><CloseIcon /></IconButton>
         </DialogTitle>
         <DialogContent sx={{ p: 0 }}>
-          <LocationTaggingMap
-            initialLat={selectedLocation.latitude}
-            initialLng={selectedLocation.longitude}
-            onLocationSelect={(lat, lng) => setSelectedLocation({ latitude: lat, longitude: lng })}
-          />
+        <LocationTaggingMap
+          initialLat={selectedLocation.latitude}
+          initialLng={selectedLocation.longitude}
+          initialAddress={selectedAddress}
+          onLocationSelect={(lat, lng, address) => {
+            setSelectedLocation({ latitude: lat, longitude: lng });
+            setSelectedAddress(address || "");
+          }}
+        />
         </DialogContent>
         <DialogActions>
           <Button variant="contained" color="success" onClick={handleConfirmTagging}>Confirm Tagging</Button>

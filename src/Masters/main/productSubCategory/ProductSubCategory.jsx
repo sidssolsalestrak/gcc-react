@@ -214,9 +214,6 @@ const ProductSubCategory = () => {
             if (isReq("Sub Category Color") && isEmpty(formData.subcolor)) {
                 newValidations.subcolor = `The ${colorLabel} field is required.`;
                 isValid = false;
-            } else if (!isEmpty(formData.subcolor) && !/^#[0-9a-fA-F]{6}$/.test(formData.subcolor)) {
-                newValidations.subcolor = "Invalid color";
-                isValid = false;
             }
         }
 
@@ -449,7 +446,6 @@ const ProductSubCategory = () => {
             });
         }
 
-        // Action column (permission based)
         if ([0, 2].includes(Number(accStat))) {
             cols.push({
                 field: "action",
@@ -472,7 +468,6 @@ const ProductSubCategory = () => {
         return cols;
     }, [fieldConfig, buOption, accStat, subCatLabel, catLabel]);
 
-    // width grows with the number of visible data columns (min 60%, max 100% on lg)
     const dataColumnCount = columns.filter(
         (c) => c.field !== "index" && c.field !== "action"
     ).length;
@@ -625,19 +620,17 @@ const ProductSubCategory = () => {
                                         helperText={validation.categoryName && <span style={{ color: "#d32f2f", fontSize: "9px" }}>{validation.categoryName}</span>} />
                                 )}
                                 {fieldConfig["Sub Category Color"]?.show && (
-                                <TextField
-                                    value={formData.subcolor}
-                                    onChange={(e) =>{
-                                         const onlyText = e.target.value.replace(/[^a-zA-Z0-9_\-#\/ ]/g, "").replace(/^\s+/, "");
-                                         formDataChange("subcolor", onlyText)
-                                    }}
-                                    required={fieldConfig["Sub Category Color"]?.required}
-                                    size='small'
-                                    variant='outlined'
-                                    label={fieldConfig["Sub Category Color"]?.label || `${subCatLabel} Color`}
-                                    error={!!validation.subcolor}
-                                    helperText={validation.subcolor && <span style={{ color: "#d32f2f", fontSize: "9px" }}>{validation.subcolor}</span>} />
-                             )}
+                                    <TextField
+                                        value={formData.subcolor}
+                                        onChange={(e) => formDataChange("subcolor", e.target.value)}
+                                        required={fieldConfig["Sub Category Color"]?.required}
+                                        size='small'
+                                        variant='outlined'
+                                        label={fieldConfig["Sub Category Color"]?.label || `${subCatLabel} Color`}
+                                        placeholder={`Enter ${fieldConfig["Sub Category Color"]?.label || `${subCatLabel} Color`}`}
+                                        error={!!validation.subcolor}
+                                        helperText={validation.subcolor && <span style={{ color: "#d32f2f", fontSize: "9px" }}>{validation.subcolor}</span>} />
+                                )}
                             </Box>
                             {(!decodedId && [0, 1, 2].includes(Number(accStat))) && (
                                 <Button onClick={() => showSubmitConfirmation()} sx={{ mt: 2, textTransform: 'none' }} color="primary" variant='contained'>Submit</Button>

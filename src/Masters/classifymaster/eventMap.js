@@ -193,9 +193,8 @@ export default function EventMap() {
         <Layout
             breadcrumb={[
                 { label: "Home", path: "/" },
-                { label: "Master", path: '/masters/eventMap' },
-                { label: "Admin Panel", path: '/masters/eventMap' },
-                { label: mapLabel, path: '/masters/eventMap' },
+                { label: "Master", path: '/masters/mapevent' },
+                { label: mapLabel, path: '/masters/mapevent' },
             ]}
         >
             <Box
@@ -239,7 +238,7 @@ export default function EventMap() {
                                         size="small"
                                         required
                                         error={userTypeError}
-                                        helperText={userTypeError ? `${userLabel} Type not Selected !` : ""}
+                                        helperText={userTypeError ? `Please  Select ${userLabel} Type` : ""}
                                         sx={{ backgroundColor: decodedUserId ? '#EEEEEE' : undefined }}
                                     />
                                 )}
@@ -265,7 +264,6 @@ export default function EventMap() {
                                         <ListItemText primary={val.event_type} />
                                     </MenuItem>
                                 ))}
-                                {eventError ? <Typography className="selError">{eventLabel} not Selected !</Typography> : null}
                             </FormControl>
 
                             <Button

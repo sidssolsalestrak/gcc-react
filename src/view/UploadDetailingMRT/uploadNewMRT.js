@@ -25,6 +25,7 @@ import DataTable from "../../utils/dataTable";
 import Layout from "../../layout";
 import useToast from "../../utils/useToast";
 import ConfirmationDialog from "../../utils/confirmDialog";
+import usePageTitle from "../../services/usePageTitle";
 
 const emptyMapForm = { map_id: 0, cat: 0, sub: 0, rep: 0, sort: -1 };
 const emptyMapErrors = { cat: "", sub: "" };
@@ -419,6 +420,8 @@ function UploadDetailingList() {
       )
     }
   ];
+
+  usePageTitle(isMrt?'Upload New MRT':'Upload New Detailing')
 
   return (
     <Layout
