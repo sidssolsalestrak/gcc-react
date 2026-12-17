@@ -377,7 +377,10 @@ const MarketingInput = () => {
 
                                 <TextField
                                     value={formData.description}
-                                    onChange={(e) => formDataChange("description", e.target.value.replace(/^\s+/, ""))}
+                                    onChange={(e) =>{
+                                         const onlyText = e.target.value.replace(/[^a-zA-Z0-9_\-\/ ]/g, "").replace(/^\s+/, "");
+                                         formDataChange("description", onlyText)
+                                    }}
                                     size='small' variant='outlined' label="Description"
                                     multiline minRows={3}
                                 />

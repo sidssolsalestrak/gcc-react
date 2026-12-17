@@ -799,6 +799,7 @@ const AddProduct = () => {
                     {fieldConfig['GST %']?.show && (
                       <Grid size={{ xs: 12, sm: 6, md: 4, lg: 4 }}> 
                       <TextField  
+                      type='number'
                        label={fieldConfig['GST %']?.label}
                        size='small'
                        fullWidth
