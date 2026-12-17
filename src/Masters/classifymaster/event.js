@@ -25,6 +25,8 @@ export default function Event() {
     const [tabValue, setTabValue] = useState(1)
     const [eventName, setEventName] = useState("")
     const [hdnEventName, setHdnEventName] = useState("")
+    const [remark, setRemark] = useState("")
+    const [hdnRemark, setHdnRemark] = useState("")
 
     const [allEventData, setAllEventData] = useState([])
     const [loading, setLoading] = useState(true)
@@ -69,6 +71,7 @@ export default function Event() {
 
     const resetFields = () => {
         setEventName(""); setHdnEventName("")
+        setRemark(""); setHdnRemark("")
         setEventError(false); setEventErrorMsg("")
     }
 
@@ -101,6 +104,8 @@ export default function Event() {
             let data = response.data.data[0]
             setEventName(data.event_type || "")
             setHdnEventName(data.event_type || "")
+            setRemark(data.event_remark || "")
+            setHdnRemark(data.event_remark || "")
             setEventError(false); setEventErrorMsg("")
             setTabValue(0)
             storeAccStat(response)
@@ -135,7 +140,8 @@ export default function Event() {
         try {
             setModifyLoading(true)
             const payload = {
-                event_type: eventName.trim()
+                event_type: eventName.trim(),
+                event_remark: remark.trim()
             }
 
             if (decodedEditEventId) {
@@ -220,11 +226,12 @@ export default function Event() {
         })
     }
 
-    const isUnchanged = hdnEventName.toLowerCase().trim() === eventName.toLowerCase().trim()
+    const isUnchanged = hdnEventName.toLowerCase().trim() === eventName.toLowerCase().trim() && hdnRemark.trim() === remark.trim()
 
     const columns = [
         { field: "si_no", headerName: "#", filterable: true, sortable: true },
         { field: "event_type", headerName: eventLabel, filterable: true, sortable: true },
+        { field: "event_remark", headerName: "Remark", filterable: true, sortable: true },
         {
             field: "action", headerName: "Action", filterable: false,
             renderCell: (row) => (
@@ -285,6 +292,16 @@ export default function Event() {
                                 error={eventError}
                                 required
                                 helperText={eventError ? eventErrorMsg : ""}
+                            />
+
+                            <TextField
+                                label="Remark"
+                                size="small"
+                                placeholder="Enter Remark"
+                                value={remark}
+                                onChange={(e) => setRemark(e.target.value.replace(/^\s+/, ""))}
+                                multiline
+                                minRows={2}
                             />
 
                             {!decodedEditEventId && [0, 1, 2].includes(Number(accStat)) &&

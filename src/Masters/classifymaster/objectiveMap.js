@@ -194,7 +194,6 @@ export default function ObjectiveMap() {
             breadcrumb={[
                 { label: "Home", path: "/" },
                 { label: "Master", path: '/masters/objectiveMap' },
-                { label: "Admin Panel", path: '/masters/objectiveMap' },
                 { label: mapLabel, path: '/masters/objectiveMap' },
             ]}
         >
@@ -239,7 +238,7 @@ export default function ObjectiveMap() {
                                         size="small"
                                         required
                                         error={userTypeError}
-                                        helperText={userTypeError ? `${userLabel} Type not Selected !` : ""}
+                                        helperText={userTypeError ? `Please  Select ${userLabel} Type` : ""}
                                         sx={{ backgroundColor: decodedUserId ? '#EEEEEE' : undefined }}
                                     />
                                 )}
@@ -265,7 +264,6 @@ export default function ObjectiveMap() {
                                         <ListItemText primary={val.call_obj} />
                                     </MenuItem>
                                 ))}
-                                {objError ? <Typography className="selError">{objLabel} not Selected !</Typography> : null}
                             </FormControl>
 
                             <Button

@@ -25,6 +25,8 @@ export default function Objective() {
     const [tabValue, setTabValue] = useState(1)
     const [objName, setObjName] = useState("")
     const [hdnObjName, setHdnObjName] = useState("")
+    const [remark, setRemark] = useState("")
+    const [hdnRemark, setHdnRemark] = useState("")
 
     const [allObjData, setAllObjData] = useState([])
     const [loading, setLoading] = useState(true)
@@ -33,7 +35,6 @@ export default function Objective() {
 
     const [objError, setObjError] = useState(false)
     const [objErrorMsg, setObjErrorMsg] = useState("")
-    // allowed: letters, numbers, underscore, hyphen, forward slash and spaces
     const invalidCharsRegex = /[^a-zA-Z0-9_\-\/ ]/;
     const invalidCharsGlobal = /[^a-zA-Z0-9_\-\/ ]/g;
 
@@ -70,6 +71,7 @@ export default function Objective() {
 
     const resetFields = () => {
         setObjName(""); setHdnObjName("")
+        setRemark(""); setHdnRemark("")
         setObjError(false); setObjErrorMsg("")
     }
 
@@ -102,6 +104,8 @@ export default function Objective() {
             let data = response.data.data[0]
             setObjName(data.call_obj || "")
             setHdnObjName(data.call_obj || "")
+            setRemark(data.obj_remark || "")
+            setHdnRemark(data.obj_remark || "")
             setObjError(false); setObjErrorMsg("")
             setTabValue(0)
             storeAccStat(response)
@@ -132,7 +136,8 @@ export default function Objective() {
         try {
             setModifyLoading(true)
             const payload = {
-                call_obj: objName.trim()
+                call_obj: objName.trim(),
+                obj_remark: remark.trim()
             }
 
             if (decodedEditObjId) {
@@ -217,11 +222,12 @@ export default function Objective() {
         })
     }
 
-    const isUnchanged = hdnObjName.toLowerCase().trim() === objName.toLowerCase().trim()
+    const isUnchanged = hdnObjName.toLowerCase().trim() === objName.toLowerCase().trim() && hdnRemark.trim() === remark.trim()
 
     const columns = [
         { field: "si_no", headerName: "#", filterable: true, sortable: true },
         { field: "call_obj", headerName: objLabel, filterable: true, sortable: true },
+        { field: "obj_remark", headerName: "Remark", filterable: true, sortable: true },
         {
             field: "action", headerName: "Action", filterable: false,
             renderCell: (row) => (
@@ -282,6 +288,16 @@ export default function Objective() {
                                 error={objError}
                                 required
                                 helperText={objError ? objErrorMsg : ""}
+                            />
+
+                            <TextField
+                                label="Remark"
+                                size="small"
+                                placeholder="Enter Remark"
+                                value={remark}
+                                onChange={(e) => setRemark(e.target.value.replace(/^\s+/, ""))}
+                                multiline
+                                minRows={2}
                             />
 
                             {!decodedEditObjId && [0, 1, 2].includes(Number(accStat)) &&

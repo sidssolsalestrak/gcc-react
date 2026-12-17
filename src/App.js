@@ -111,6 +111,7 @@ import EDetailing from "./view/detailing/EDetailing.jsx";
 import LeaveEntitlement from "./view/leaves/LeaveEntitlement.jsx";
 import Holidays from "./view/leaves/Holidays";
 import LeaveApplication from "./view/leaves/LeaveApplication";
+import CompetitorMapping from "./Masters/AccountProfile/CompetitorMapping.js";
 
 function App() {
   const relatedRoutes = {
@@ -525,6 +526,7 @@ function App() {
               path="/masters/compitator/:editCompId?"
               element={<CompitatorBrands />}
             />
+            <Route path="/masters/compMap/:editMapId?"  element={<CompetitorMapping />}     />
             <Route
               path="/masters/speciality/:editCusId?"
               element={<CustomerType />}

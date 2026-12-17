@@ -29,9 +29,6 @@ import Layout from "../../layout";
 import useToast from "../../utils/useToast";
 import ConfirmationDialog from "../../utils/confirmDialog";
 import CommonAppSelect from "../../utils/CommonAppSelect";
-import { downloadFile } from "../../utils/downloadFile";
-
-const FILE_FOLDER = `${process.env.REACT_APP_AWS_FOLDER_NAME}/assets/download`;
 
 const emptyMapForm = { map_id: 0, cat: 0, sub: 0, rep: 0, sort: -1 };
 const emptyMapErrors = { cat: "", sub: "" };
@@ -47,14 +44,24 @@ const ALLOWED_EXT = {
 
 const ACCEPT_MAP = { 1: ".zip", 2: ".pdf", 3: ".jpg,.jpeg,.png" };
 
-const validateUploadFile = (file, docTypeId) => {
+const getTypeKey = (docTypeId, options) => {
+    const opt = options.find((o) => String(o.id) === String(docTypeId));
+    const name = String(opt?.doc_name || "").toLowerCase();
+    if (name.includes("image")) return 3;
+    if (name.includes("pdf")) return 2;
+    if (name.includes("zip")) return 1;
+    return Number(docTypeId) || 0;
+};
+
+const validateUploadFile = (file, typeKey) => {
     const fileName = file.name;
     const dot = fileName.lastIndexOf(".");
     const fileExt = dot >= 0 ? fileName.slice(dot + 1).toLowerCase() : "";
     const baseName = dot >= 0 ? fileName.slice(0, dot) : fileName;
 
-    const rule = ALLOWED_EXT[Number(docTypeId)];
+    const rule = ALLOWED_EXT[typeKey];
     if (rule && !rule.exts.includes(fileExt)) return rule.msg;
+    if (typeKey === 3 && file.type && !file.type.startsWith("image/")) return rule.msg;
 
     if (!/^[0-9A-Za-z_-]+$/.test(baseName)) {
         return "Filename must contain only Alphabets & Hyphen (-) (No numbers or Symbols).";
@@ -199,6 +206,8 @@ function AddNewDetailingMRT() {
         file: null
     });
 
+    const typeKey = getTypeKey(form.type, doctypeoptions);
+
     const menuStyle = {
         PaperProps: {
             style: {
@@ -241,7 +250,7 @@ function AddNewDetailingMRT() {
             return;
         }
 
-        const err = validateUploadFile(file, form.type);
+        const err = validateUploadFile(file, typeKey);
         if (err) {
             setFileError(err);
             resetFileInput();
@@ -1329,7 +1338,7 @@ function AddNewDetailingMRT() {
                             <input
                                 ref={fileInputRef}
                                 type="file"
-                                accept={ACCEPT_MAP[Number(form.type)] || ""}
+                                accept={ACCEPT_MAP[typeKey] || ""}
                                 onChange={handleFileChange}
                                 style={{
                                     clip: "rect(0 0 0 0)",
@@ -1371,20 +1380,72 @@ function AddNewDetailingMRT() {
                             </Typography>
                         )}
                         <Box sx={{ display: "flex", gap: 1.5, mt: 1, alignItems: "center" }}>
-                            {decodedId > 0 && storedFileName && (
+                            {form.file ? (
                                 <Typography
-                                    onClick={() => downloadFile(FILE_FOLDER, storedFileName)}
                                     sx={{
                                         fontSize: "12px",
-                                        textDecoration: "underline",
-                                        cursor: "pointer",
                                         overflow: "hidden",
                                         textOverflow: "ellipsis",
                                         whiteSpace: "nowrap"
                                     }}
                                 >
-                                    {storedFileName}
+                                    {form.file.name}
                                 </Typography>
+                            ) : (
+                            <>
+                            {decodedId > 0 && storedFileName && (
+                                <Typography
+                                    onClick={async () => {
+                                        try {
+                                            if (Number(form.type) === 1) {
+                                                const a = document.createElement("a");
+                                                a.href = resolveFileUrl(hiddenZip);
+                                                a.download = storedFileName;
+                                                a.rel = "noopener noreferrer";
+                                                document.body.appendChild(a);
+                                                a.click();
+                                                a.remove();
+                                                return;
+                                            }
+                                            setModifyLoading(true);
+                                            const response = await api.post(
+                                                "/viewDetailingFile",
+                                                { id: decodedId },
+                                                { responseType: "blob" }
+                                            );
+                                            const blob = response.data;
+                                            if (blob.type && blob.type.includes("application/json")) {
+                                                const errData = JSON.parse(await blob.text());
+                                                toast.error(errData.message || "Unable to Download");
+                                                return;
+                                            }
+                                            const blobUrl = URL.createObjectURL(blob);
+                                            const a = document.createElement("a");
+                                            a.href = blobUrl;
+                                            a.download = storedPdfName || storedFileName;
+                                            document.body.appendChild(a);
+                                            a.click();
+                                            a.remove();
+                                            URL.revokeObjectURL(blobUrl);
+                                        } catch (err) {
+                                            console.log("download err", err);
+                                            toast.error("Unable to Download. Please Contact Admin!!");
+                                        } finally {
+                                            setModifyLoading(false);
+                                        }
+                                    }}
+                                    sx={{
+                                        fontSize: "12px",
+                                        textDecoration: "underline",
+                                        cursor: "pointer",
+                                        color: "primary.main"
+                                    }}
+                                >
+                                    Download
+                                </Typography>
+                            )}
+                            {decodedId > 0 && storedFileName && canPreview && (
+                                <Typography sx={{ fontSize: "12px" }}>|</Typography>
                             )}
                             {canPreview && (
                                 <Typography
@@ -1398,6 +1459,8 @@ function AddNewDetailingMRT() {
                                 >
                                     View
                                 </Typography>
+                            )}
+                            </>
                             )}
                         </Box>
                     </Grid>

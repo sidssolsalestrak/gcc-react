@@ -194,7 +194,6 @@ export default function SampleMap() {
             breadcrumb={[
                 { label: "Home", path: "/" },
                 { label: "Master", path: '/masters/sampleMap' },
-                { label: "Admin Panel", path: '/masters/sampleMap' },
                 { label: mapLabel, path: '/masters/sampleMap' },
             ]}
         >
@@ -239,7 +238,7 @@ export default function SampleMap() {
                                         size="small"
                                         required
                                         error={userTypeError}
-                                        helperText={userTypeError ? `${userLabel} Type not Selected !` : ""}
+                                        helperText={userTypeError ? `Please  Select ${userLabel} Type` : ""}
                                         sx={{ backgroundColor: decodedUserId ? '#EEEEEE' : undefined }}
                                     />
                                 )}
@@ -265,7 +264,6 @@ export default function SampleMap() {
                                         <ListItemText primary={val.sample_type} />
                                     </MenuItem>
                                 ))}
-                                {sampleError ? <Typography className="selError">{sampleLabel} not Selected !</Typography> : null}
                             </FormControl>
 
                             <Button

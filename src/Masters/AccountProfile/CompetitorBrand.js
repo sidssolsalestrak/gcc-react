@@ -33,8 +33,8 @@ export default function CompitatorBrands() {
 
     const [compError, setCompError] = useState(false)
     const [compErrorMsg, setCompErrorMsg] = useState("")
-    const invalidCharsRegex = /[^a-zA-Z0-9_\-\/ ]/;
-    const invalidCharsGlobal = /[^a-zA-Z0-9_\-\/ ]/g;
+    const invalidCharsRegex = /[^a-zA-Z0-9_/ -]/;
+    const invalidCharsGlobal = /[^a-zA-Z0-9_/ -]/g;
 
     const [confirmationDialog, setConfirmationDialog] = useState({
         open: false, title: "", message: "", onConfirm: null,
@@ -55,6 +55,7 @@ export default function CompitatorBrands() {
 
     useEffect(() => {
         fetchAllComp()
+    // eslint-disable-next-line
     }, [])
 
     useEffect(() => {
