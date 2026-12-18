@@ -24,7 +24,7 @@ const menuStyle = {
 
 const errStyle = { color: "#d32f2f", fontSize: "9px", padding: "5px 0px 0px 12px" }
 
-export default function CompetitorMapping() {
+export default function CompetitorMappingMaster() {
 
     const { editMapId } = useParams()
     const decodedEditMapId = editMapId !== undefined && editMapId !== null ? Number(atob(editMapId)) : null

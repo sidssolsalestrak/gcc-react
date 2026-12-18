@@ -478,7 +478,7 @@ function CreateCustomer() {
       rows.forEach((i) => {
         const chk = f.chk || f.key;
         const v = f.scope === "clinic" && !(f.idx0form && i === 0) ? clinics[i]?.[chk] : form[chk];
-        if (isEmptyVal(f, v)) errs[errKey(f, i)] = `The ${labelOf(label)}  is required`;
+        if (isEmptyVal(f, v)) errs[errKey(f, i)] = `The ${labelOf(label)} field is required`;
       });
     });
 

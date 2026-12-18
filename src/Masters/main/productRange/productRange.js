@@ -481,7 +481,7 @@ const ProductRange = () => {
                                         size='small'
                                         variant='outlined'
                                         label={rangeLabel}
-                                        placeholder={`Enter ${rangeLabel}`}
+                                        placeholder={`Enter ${rangeLabel} Name`}
                                         error={!!validation.rangeName}
                                         helperText={validation.rangeName && <span style={{ color: "#d32f2f", fontSize: "9px" }}>{validation.rangeName}</span>} />
                                 )}
