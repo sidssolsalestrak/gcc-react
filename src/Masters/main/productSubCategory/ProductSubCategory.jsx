@@ -622,7 +622,7 @@ const ProductSubCategory = () => {
                                 {fieldConfig["Sub Category Color"]?.show && (
                                     <TextField
                                         value={formData.subcolor}
-                                        onChange={(e) => formDataChange("subcolor", e.target.value)}
+                                        onChange={(e) => formDataChange("subcolor", e.target.value.replace(/^\s+/, ""))}
                                         required={fieldConfig["Sub Category Color"]?.required}
                                         size='small'
                                         variant='outlined'
