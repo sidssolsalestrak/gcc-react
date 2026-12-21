@@ -107,7 +107,7 @@ const AddProduct = () => {
         const resolveAccStat = async () => {
             try {
                 const res = await axios.post("/getAccStat", {
-                    menu_url: "masters/prod_mas",
+                    menu_url: "masters/prodview",
                 });
 
                 const stat = res.data?.data?.acc_stat;

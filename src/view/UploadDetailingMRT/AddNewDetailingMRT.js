@@ -199,7 +199,7 @@ function AddNewDetailingMRT() {
     const [form, setForm] = useState({
         type: 0,
         Buisnessunit: 0,
-        range: 0,
+        range: -1,
         title: "",
         region: [],
         team: 0,
@@ -540,6 +540,7 @@ function AddNewDetailingMRT() {
 
         if (!form.type) newErrors.type = "Please select type";
         if (!form.Buisnessunit) newErrors.Buisnessunit = "Please select business unit";
+        if (Number(form.range) === -1) newErrors.range = "Please select range";
         if (!form.title.trim()) newErrors.title = "Please enter Document title";
         if (form.region.length === 0) newErrors.region = "Please select region";
         if (!form.team) newErrors.team = "Please select team";
@@ -1233,21 +1234,23 @@ function AddNewDetailingMRT() {
                     </Grid>
 
                     <Grid size={{ xs: 12, md: 3, lg: 3 }}>
-                        <FormControl fullWidth size="small" required>
-                            <InputLabel id="range">Range</InputLabel>
+                        <FormControl fullWidth size="small" error={Boolean(errors.range)}>
+                            <InputLabel id="range">Range *</InputLabel>
                             <Select
                                 labelId="range"
-                                label="Range"
+                                label="Range *"
                                 name="range"
                                 value={form.range}
                                 onChange={handleChange}
                                 MenuProps={menuStyle}
                             >
+                                <MenuItem value={-1}>Select Range</MenuItem>
                                 <MenuItem value={0}>General</MenuItem>
                                 {rangeOption.map((val) => (
                                     <MenuItem value={val.id} key={val.id}>{val.sub_name}</MenuItem>
                                 ))}
                             </Select>
+                            {errors.range && <FormHelperText>{errors.range}</FormHelperText>}
                         </FormControl>
                     </Grid>
 

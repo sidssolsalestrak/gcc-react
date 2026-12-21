@@ -24,20 +24,35 @@ const MarketingTool = () => {
     const [value, setValue] = useState('1');
     const [loading, setLoading] = useState(true)
     const [accStat, setAccStat] = useState(null);
-    /*----------form fields ---------*/
     const [formData, setFormData] = useState({ marketingType: "" })
-    /*---------- original value for edit (sent as hdnData) ---------*/
     const [original, setoriginal] = useState({ marketingType: "" })
-    /*----------form validations ---------*/
     const [validation, setValidations] = useState({ marketingType: "" })
 
     const resetValidations = () => setValidations({ marketingType: "" })
 
-    /*---------- decode params ---------*/
     const decodedId = id ? atob(id) : null;
     usePageTitle("Marketing Tool Type")
 
-    /*---------- re usable toast ---------*/
+    useEffect(() => {
+        const resolveAccStat = async () => {
+            try {
+                const res = await axios.post("/getAccStat", {
+                    menu_url: "masters/marketing",
+                });
+
+                const stat = res.data?.data?.acc_stat;
+                if (stat !== null && stat !== undefined) {
+                    localStorage.setItem("acc_stat", stat);
+                    setAccStat(String(stat));
+                }
+            } catch (err) {
+                console.log(err);
+            }
+        };
+
+        resolveAccStat();
+    }, []);
+
     const showAlert = useToast();
     const [confirmationDialog, setConfirmationDialog] = useState({
         open: false,
@@ -79,7 +94,6 @@ const MarketingTool = () => {
         });
     };
 
-    /*----------check validations ---------*/
     const validations = () => {
         let isValid = true;
         const newValidations = { marketingType: "" }
@@ -94,7 +108,6 @@ const MarketingTool = () => {
         return isValid;
     }
 
-    /*---------- form submit ---------*/
     const onSubmit = async () => {
         try {
             const payload = { marketing_tool_type: formData.marketingType }
@@ -119,7 +132,6 @@ const MarketingTool = () => {
         }
     }
 
-    /*---------- form edit submit ---------*/
     const onEdit = async () => {
         try {
             const payload = {
@@ -149,7 +161,6 @@ const MarketingTool = () => {
         }
     }
 
-    /*---------- delete ---------*/
     const deleteMarketing = async (row) => {
         const rowId = row?.row?.id
         try {
@@ -166,39 +177,35 @@ const MarketingTool = () => {
         }
     }
 
-    /*----------for formdata onchange---------*/
     const formDataChange = (field, val) => {
         setFormData((prev) => ({ ...prev, [field]: val }))
     }
 
-    /*----------for tab change---------*/
     const handleChange = (event, newValue) => setValue(newValue);
 
-    /*----------table columns---------*/
     const columns = [
         { field: "index", headerName: "#", filterable: true, sortable: true },
         { field: "marketing_tool_type", headerName: "Marketing Type", filterable: true, sortable: true },
-        {
-            field: "",
+    ]
+
+    if ([0, 2].includes(Number(accStat))) {
+        columns.push({
+            field: "action",
             headerName: "Action",
-            filterable: true,
-            sortable: true,
+            filterable: false,
+            sortable: false,
             renderCell: (row) => (
                 <>
-                    {[0, 2].includes(Number(accStat)) && (
-                        <IconButton className='updateBtn' size="small" onClick={() => editdata(row)}>
-                            <MdOutlineEdit size={15} />
-                        </IconButton>
-                    )}
-                    {[0, 2].includes(Number(accStat)) && (
-                        <IconButton className='deleteBtn' size="small" onClick={() => showDeleteConfirmation(row)}>
-                            <DeleteIcon size={15} />
-                        </IconButton>
-                    )}
+                    <IconButton className='updateBtn' size="small" onClick={() => editdata(row)}>
+                        <MdOutlineEdit size={15} />
+                    </IconButton>
+                    <IconButton className='deleteBtn' size="small" onClick={() => showDeleteConfirmation(row)}>
+                        <DeleteIcon size={15} />
+                    </IconButton>
                 </>
             )
-        },
-    ]
+        })
+    }
 
     const editdata = (row) => {
         const encodeId = row?.row?.id
@@ -206,7 +213,6 @@ const MarketingTool = () => {
         navigate(`/masters/marketing/${btoa(encodeId)}`)
     }
 
-    /*---------- fetch table data ---------*/
     const fetchTableData = async () => {
         try {
             setLoading(true)
@@ -216,10 +222,6 @@ const MarketingTool = () => {
                 index: index + 1
             })) : [];
             settableData(data);
-            setAccStat(res?.data?.acc_stat ?? null);
-            if (res?.data?.acc_stat !== null && res?.data?.acc_stat !== undefined) {
-                localStorage.setItem("acc_stat", res.data.acc_stat);
-            }
         } catch (error) {
             console.error(error);
             settableData([]);
@@ -228,7 +230,6 @@ const MarketingTool = () => {
         }
     }
 
-    /*---------- get data for edit ---------*/
     const getEditData = async (decodedId) => {
         try {
             const res = await axios.post("/editMarketingTool", { id: decodedId })
@@ -247,7 +248,6 @@ const MarketingTool = () => {
         fetchTableData();
     }, []);
 
-    /*---------- Handle edit params ---------*/
     useEffect(() => {
         if (!decodedId) {
             setFormData({ marketingType: "" });
@@ -281,7 +281,6 @@ const MarketingTool = () => {
                             </Box> :
                             <Typography sx={{ px: 3, mt: 3, color: '#212121', fontSize: '18px' }}>Edit Marketing Tool Type</Typography>
                         }
-                        {/*---------------- Add / Edit section--------------- */}
                         <TabPanel value="1">
                             <Box sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
                                 <TextField
@@ -311,7 +310,6 @@ const MarketingTool = () => {
                                 </Button>
                             )}
                         </TabPanel>
-                        {/*---------------- View section--------------- */}
                         <TabPanel value="2" sx={{ padding: 0 }}>
                             <DataTable columns={columns} data={tableData} loading={loading} />
                         </TabPanel>

@@ -60,6 +60,14 @@ const ROW_STYLES = {
     pr: 1,
     py: 0.2,
   },
+  level4: {
+    display: "flex",
+    alignItems: "center",
+    gap: 1,
+    pl: 11,
+    pr: 1,
+    py: 0.2,
+  },
 };
 
 // ─── RoleDropdown (memoized, outside component) ───────────────────────────────
@@ -81,11 +89,9 @@ const RoleDropdown = memo(({ id, disabled, value, onChange }) => (
   </FormControl>
 ));
 
-// ─── Level 3 Row (memoized) ───────────────────────────────────────────────────
-
-const Level3Row = memo(
+const Level4Row = memo(
   ({ item, isChecked, roleValue, onCheck, onRoleChange }) => (
-    <Box sx={ROW_STYLES.level3}>
+    <Box sx={ROW_STYLES.level4}>
       <Checkbox
         size="small"
         checked={!!isChecked}
@@ -105,6 +111,62 @@ const Level3Row = memo(
   ),
 );
 
+// ─── Level 3 Row (memoized) ───────────────────────────────────────────────────
+
+const Level3Row = memo(
+  ({
+    item,
+    level4Items,
+    isChecked,
+    roleValue,
+    onCheck,
+    onRoleChange,
+    checkedMap,
+    rolesMap,
+  }) => {
+    const hasChildren = level4Items.length > 0;
+
+    return (
+      <Box>
+        <Box
+          sx={{
+            ...ROW_STYLES.level3,
+            ml: 6, // background starts at the indent
+            pl: 1, // 6 + 1 = 7, so the checkbox stays where it was
+            backgroundColor: hasChildren ? "#f3f9fd" : "transparent",
+          }}
+        >
+          <Checkbox
+            size="small"
+            checked={!!isChecked}
+            onChange={(e) => onCheck(item, e.target.checked)}
+            sx={{ p: 0 }}
+          />
+          <Typography sx={{ flex: 1, fontSize: "13px" }}>
+            {item.menu_alias}
+          </Typography>
+          <RoleDropdown
+            id={item.id}
+            disabled={false}
+            value={roleValue}
+            onChange={onRoleChange}
+          />
+        </Box>
+        {level4Items.map((l4) => (
+          <Level4Row
+            key={l4.id}
+            item={l4}
+            isChecked={checkedMap[l4.id]}
+            roleValue={rolesMap[l4.id]}
+            onCheck={onCheck}
+            onRoleChange={onRoleChange}
+          />
+        ))}
+      </Box>
+    );
+  },
+);
+
 // ─── Level 2 Row (memoized) ───────────────────────────────────────────────────
 // Mirrors PHP: foreach($submenu as $key2) — renders L2 + its L3 children
 
@@ -112,6 +174,7 @@ const Level2Row = memo(
   ({
     item,
     level3Items,
+    subMenuMap,
     isChecked,
     roleValue,
     onCheck,
@@ -147,10 +210,13 @@ const Level2Row = memo(
           <Level3Row
             key={l3.id}
             item={l3}
+            level4Items={subMenuMap[l3.id] || []}
             isChecked={checkedMap[l3.id]}
             roleValue={rolesMap[l3.id]}
             onCheck={onCheck}
             onRoleChange={onRoleChange}
+            checkedMap={checkedMap}
+            rolesMap={rolesMap}
           />
         ))}
       </Box>
@@ -201,6 +267,7 @@ const Level1Row = memo(
               key={l2.id}
               item={l2}
               level3Items={level3Items}
+              subMenuMap={subMenuMap}
               isChecked={checkedMap[l2.id]}
               roleValue={rolesMap[l2.id]}
               onCheck={onCheck}
@@ -400,6 +467,11 @@ export default function WebMenuMaster() {
                 newHasChildMap[l2.id] = hasChild;
                 const l3Items = await fetchSubMenu(l2.id);
                 newSubMenuMap[l2.id] = l3Items;
+                await Promise.all(
+                  l3Items.map(async (l3) => {
+                    newSubMenuMap[l3.id] = await fetchSubMenu(l3.id);
+                  }),
+                );
               }),
             );
           }

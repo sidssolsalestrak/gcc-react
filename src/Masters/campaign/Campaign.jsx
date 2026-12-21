@@ -49,6 +49,26 @@ const Campaign = () => {
     const decodedId = id ? atob(id) : null;
     usePageTitle("Campaign")
 
+    useEffect(() => {
+        const resolveAccStat = async () => {
+            try {
+                const res = await axios.post("/getAccStat", {
+                    menu_url: "masters/camp",
+                });
+
+                const stat = res.data?.data?.acc_stat;
+                if (stat !== null && stat !== undefined) {
+                    localStorage.setItem("acc_stat", stat);
+                    setAccStat(String(stat));
+                }
+            } catch (err) {
+                console.log(err);
+            }
+        };
+
+        resolveAccStat();
+    }, []);
+
     /*---------- re usable toast ---------*/
     const showAlert = useToast();
     const [confirmationDialog, setConfirmationDialog] = useState({
@@ -254,10 +274,6 @@ const Campaign = () => {
                 index: index + 1
             })) : [];
             settableData(data);
-            setAccStat(res?.data?.acc_stat ?? null);
-            if (res?.data?.acc_stat !== null && res?.data?.acc_stat !== undefined) {
-                localStorage.setItem("acc_stat", res?.data?.acc_stat);
-            }
         } catch (error) {
             console.error(error);
             settableData([]);
