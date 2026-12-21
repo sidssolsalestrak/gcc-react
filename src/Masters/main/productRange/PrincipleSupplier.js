@@ -17,6 +17,11 @@ import usePageTitle from '../../../services/usePageTitle'
 
 const tabStyle = { fontWeight: 600, fontSize: '1.1rem' }
 
+const validationFields = {
+    code: "",
+    name: ""
+}
+
 const PrincipleSupplier = () => {
     const { editid } = useParams();
     const navigate = useNavigate();
@@ -42,25 +47,19 @@ const PrincipleSupplier = () => {
         code: "",
         name: ""
     })
-    const [validation, setValidations] = useState({
-        code: "",
-        name: ""
-    })
     const [original, setoriginal] = useState({
         code: "",
         name: ""
     })
+    const [validation, setValidations] = useState(validationFields)
 
     const decodedId =  editid ? atob(editid) : null;
 
-    const resetValidations = () => {
-        setValidations({
-            code: "",
-            name: ""
-        })
-    }
-
     const showAlert = useToast();
+
+    const resetValidations = () => {
+        setValidations(validationFields)
+    }
 
     const [confirmationDialog, setConfirmationDialog] = useState({
         open: false,
@@ -112,19 +111,19 @@ const PrincipleSupplier = () => {
 
     const validations = () => {
         let isValid = true;
-        const newValidations = {
-            code: "",
-            name: ""
-        }
+        const newValidations = { ...validationFields }
+
         if (!formData.code || formData.code.trim() === "") {
-            newValidations.code = `Please Enter ${supLabel} Code`;
+            newValidations.code = `The ${supLabel} Code field is required`;
             isValid = false;
         }
         if (!formData.name || formData.name.trim() === "") {
-            newValidations.name = `Please Enter ${supLabel} Name`;
+            newValidations.name = `The ${supLabel} Name field is required`;
             isValid = false;
         }
+
         setValidations(newValidations)
+        if (!isValid) showAlert.error("Please fix mandatory fields");
         return isValid;
     }
 
@@ -142,14 +141,14 @@ const PrincipleSupplier = () => {
                 setFormData({ code: "", name: "" });
                 fetchTableData();
                 resetValidations();
-            } else if (res?.data?.status === 100) {
-                setValidations(prev => ({ ...prev, code: res?.data?.message }))
             } else {
                 showAlert.error(res?.data?.message)
             }
         } catch (error) {
             if (error?.response?.status === 400) {
                 let val = error?.response?.data || "";
+                if (val?.type === 1) setValidations(prev => ({ ...prev, code: val?.message || "" }));
+                else setValidations(prev => ({ ...prev, name: val?.message || "" }));
                 showAlert.error(val?.message || "Validation failed")
             } else {
                 console.error(error);
@@ -175,14 +174,14 @@ const PrincipleSupplier = () => {
                 setFormData({ code: "", name: "" });
                 setValue('1')
                 navigate(`/masters/principle_supplier`)
-            } else if (res?.data?.status === 100) {
-                setValidations(prev => ({ ...prev, code: res?.data?.message }))
             } else {
                 showAlert.error(res?.data?.message)
             }
         } catch (error) {
             if (error?.response?.status === 400) {
                 let val = error?.response?.data || "";
+                if (val?.type === 1) setValidations(prev => ({ ...prev, code: val?.message || "" }));
+                else setValidations(prev => ({ ...prev, name: val?.message || "" }));
                 showAlert.error(val?.message || "Validation failed")
             } else {
                 console.error(error);
@@ -215,6 +214,10 @@ const PrincipleSupplier = () => {
         setFormData((prev) => ({
             ...prev,
             [field]: val
+        }))
+        setValidations((prev) => ({
+            ...prev,
+            [field]: ""
         }))
     }
 
@@ -308,7 +311,6 @@ const PrincipleSupplier = () => {
         navigate(`/masters/principle_supplier/${btoa(encodeId)}`)
     }
 
-
     useEffect(() => {
         fetchTableData();
     }, []);
@@ -365,7 +367,8 @@ const PrincipleSupplier = () => {
                                         formDataChange("code", onlyText)
                                     }}
                                     required size='small' placeholder={`Enter ${supLabel} Code`}
-                                    variant='outlined' label={`${supLabel} Code`} error={!!validation.code}
+                                    variant='outlined' label={`${supLabel} Code`}
+                                    error={!!validation.code}
                                     helperText={validation.code && <span style={{ color: "#d32f2f", fontSize: "9px" }}>{validation.code}</span>} />
                                 <TextField
                                     value={formData.name}
@@ -374,7 +377,8 @@ const PrincipleSupplier = () => {
                                         formDataChange("name", onlyText)
                                     }}
                                     required size='small' placeholder={`Enter ${supLabel} Name`}
-                                    variant='outlined' label={`${supLabel} Name`} error={!!validation.name}
+                                    variant='outlined' label={`${supLabel} Name`}
+                                    error={!!validation.name}
                                     helperText={validation.name && <span style={{ color: "#d32f2f", fontSize: "9px" }}>{validation.name}</span>} />
                             </Box>
                             {(!decodedId && [0, 1].includes(Number(accStat))) && (
