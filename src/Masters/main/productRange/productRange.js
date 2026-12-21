@@ -55,6 +55,7 @@ const ProductRange = () => {
     const buLabel = fieldConfig["Business Unit"]?.label || "Business Unit";
     const pageLabel = masterPanel["PRDR"] || rangeLabel;
     usePageTitle(pageLabel)
+    console.log("acc stat which pases",accStat)
 
     useEffect(() => {
         const loadMasterPanel = async () => {
@@ -68,7 +69,7 @@ const ProductRange = () => {
         const resolveAccStat = async () => {
             try {
                 const res = await axios.post("/getAccStat", {
-                    menu_url: "masters/range",
+                    menu_url: "masters/prod_range",
                 });
 
                 const stat = res.data?.data?.acc_stat;

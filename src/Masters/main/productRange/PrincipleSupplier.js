@@ -43,6 +43,28 @@ const PrincipleSupplier = () => {
         loadMasterPanel();
     }, []);
 
+    useEffect(() => {
+        const resolveAccStat = async () => {
+            try {
+                const res = await axios.post("/getAccStat", {
+                    menu_url: "masters/principle_supplier",
+                });
+
+                const stat = res.data?.data?.acc_stat;
+                if (stat !== null && stat !== undefined) {
+                    localStorage.setItem("acc_stat", stat);
+                    setAccStat(String(stat));
+                }
+            } catch (err) {
+                console.log(err);
+            }
+        };
+
+        resolveAccStat();
+    }, []);
+
+    console.log("acc stat whic pases",accStat)
+
     const [formData, setFormData] = useState({
         code: "",
         name: ""
@@ -201,6 +223,8 @@ const PrincipleSupplier = () => {
             if (res?.data?.code === 1) {
                 showAlert.success(`Successfully Deleted ${supLabel}`)
                 fetchTableData();
+            } else {
+                showAlert.error(res?.data?.message)
             }
         } catch (error) {
             console.error(error);
@@ -244,25 +268,26 @@ const PrincipleSupplier = () => {
             filterable: true,
             sortable: true,
         },
-        {
-            field: "",
+    ]
+
+    if ([0, 2].includes(Number(accStat))) {
+        columns.push({
+            field: "action",
             headerName: "Action",
-            filterable: true,
-            sortable: true,
+            filterable: false,
+            sortable: false,
             renderCell: (row) => (
                 <>
                     <IconButton className='updateBtn' size="small" onClick={() => editdata(row)}>
                         <MdOutlineEdit size={15} />
                     </IconButton>
-                    {[0, 2].includes(Number(accStat)) && (
-                        <IconButton className='deleteBtn' size="small" onClick={() => showDeleteConfirmation(row)}>
-                            <DeleteIcon size={15} />
-                        </IconButton>
-                    )}
+                    <IconButton className='deleteBtn' size="small" onClick={() => showDeleteConfirmation(row)}>
+                        <DeleteIcon size={15} />
+                    </IconButton>
                 </>
             )
-        },
-    ]
+        })
+    }
 
     const fetchTableData = async () => {
         try {
@@ -273,10 +298,6 @@ const PrincipleSupplier = () => {
                 index: index + 1
             })) : [];
             settableData(data);
-            setAccStat(res?.data?.acc_stat ?? null);
-            if (res?.data?.acc_stat !== null && res?.data?.acc_stat !== undefined) {
-                localStorage.setItem("acc_stat", res?.data?.acc_stat);
-            }
         } catch (error) {
             console.error(error);
             settableData([]);
@@ -381,7 +402,7 @@ const PrincipleSupplier = () => {
                                     error={!!validation.name}
                                     helperText={validation.name && <span style={{ color: "#d32f2f", fontSize: "9px" }}>{validation.name}</span>} />
                             </Box>
-                            {(!decodedId && [0, 1].includes(Number(accStat))) && (
+                            {(!decodedId && [0, 1, 2].includes(Number(accStat))) && (
                                 <Button onClick={() => showSubmitConfirmation()} sx={{ mt: 2, textTransform: 'none' }} color="primary" variant='contained'>Submit</Button>
                             )}
                             {(decodedId && [0, 2].includes(Number(accStat))) && (
