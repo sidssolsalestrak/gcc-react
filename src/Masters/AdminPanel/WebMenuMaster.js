@@ -125,6 +125,7 @@ const Level3Row = memo(
     rolesMap,
   }) => {
     const hasChildren = level4Items.length > 0;
+    let isDisabled = item.menu_url === "#";
 
     return (
       <Box>
@@ -147,7 +148,7 @@ const Level3Row = memo(
           </Typography>
           <RoleDropdown
             id={item.id}
-            disabled={false}
+            disabled={isDisabled}
             value={roleValue}
             onChange={onRoleChange}
           />
