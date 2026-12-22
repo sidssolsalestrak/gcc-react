@@ -9,6 +9,10 @@ import Tab from '@mui/material/Tab';
 import TabContext from '@mui/lab/TabContext';
 import TabList from '@mui/lab/TabList';
 import TabPanel from '@mui/lab/TabPanel';
+import { LocalizationProvider } from '@mui/x-date-pickers/LocalizationProvider';
+import { AdapterDayjs } from '@mui/x-date-pickers/AdapterDayjs';
+import { DatePicker } from '@mui/x-date-pickers/DatePicker';
+import dayjs from 'dayjs';
 import DataTable from '../../../utils/dataTable';
 import axios from "../../../services/api";
 import DeleteIcon from "@mui/icons-material/Delete";
@@ -25,6 +29,14 @@ const currentMonth = () => {
     const d = new Date();
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
 }
+
+// "YYYY-MM" string  <->  dayjs helpers
+const monthToDayjs = (m) => {
+    if (!m) return null;
+    const d = dayjs(`${m}-01`);
+    return d.isValid() ? d : null;
+}
+const dayjsToMonth = (d) => (d && d.isValid() ? d.format("YYYY-MM") : "");
 
 const makeEmptyForm = (bus = []) => ({
     month: currentMonth(),
@@ -350,170 +362,186 @@ const MarketingInput = () => {
         (original.description || "").trim() === (formData.description || "").trim();
 
     return (
-        <Layout breadcrumb={[
-            { label: "Home", path: "/" },
-            { label: "Master", path: location.pathname },
-            { label: "Main", path: location.pathname },
-            { label: "Marketing Input" },
-        ]}>
-            <Box p={2} sx={{ borderRadius: 1 }} display="flex" flexDirection="column" gap={2}>
-                <Box>
-                    <h1 className="mainTitle">Marketing Input</h1>
-                </Box>
-                <Box sx={{ backgroundColor: 'white', borderRadius: '6px', minHeight: '30vh', width: { lg: '60%', md: '80%', sm: '90%', xs: '90%' } }}>
-                    <TabContext value={value}>
-                        {!decodedId ?
-                            <Box sx={{ borderBottom: 1, borderColor: 'divider' }}>
-                                <TabList onChange={handleChange} aria-label="marketing input tabs">
-                                    <Tab sx={tabStyle} label="ADD NEW" value="1" />
-                                    <Tab sx={tabStyle} label="VIEW LIST" value="2" />
-                                </TabList>
-                            </Box> :
-                            <Typography sx={{ px: 3, mt: 3, color: '#212121', fontSize: '18px' }}>Edit Marketing Input</Typography>
-                        }
-                        {/*---------------- Add / Edit section--------------- */}
-                        <TabPanel value="1">
-                            <Box sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
-                                <Box sx={{ display: 'flex', gap: 2, flexWrap: 'wrap' }}>
+        <LocalizationProvider dateAdapter={AdapterDayjs}>
+            <Layout breadcrumb={[
+                { label: "Home", path: "/" },
+                { label: "Master", path: location.pathname },
+                { label: "Main", path: location.pathname },
+                { label: "Marketing Input" },
+            ]}>
+                <Box p={2} sx={{ borderRadius: 1 }} display="flex" flexDirection="column" gap={2}>
+                    <Box>
+                        <h1 className="mainTitle">Marketing Input</h1>
+                    </Box>
+                    <Box sx={{ backgroundColor: 'white', borderRadius: '6px', minHeight: '30vh', width: { lg: '60%', md: '80%', sm: '90%', xs: '90%' } }}>
+                        <TabContext value={value}>
+                            {!decodedId ?
+                                <Box sx={{ borderBottom: 1, borderColor: 'divider' }}>
+                                    <TabList onChange={handleChange} aria-label="marketing input tabs">
+                                        <Tab sx={tabStyle} label="ADD NEW" value="1" />
+                                        <Tab sx={tabStyle} label="VIEW LIST" value="2" />
+                                    </TabList>
+                                </Box> :
+                                <Typography sx={{ px: 3, mt: 3, color: '#212121', fontSize: '18px' }}>Edit Marketing Input</Typography>
+                            }
+                            {/*---------------- Add / Edit section--------------- */}
+                            <TabPanel value="1">
+                                <Box sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
+                                    <Box sx={{ display: 'flex', gap: 2, flexWrap: 'wrap' }}>
+                                        <DatePicker
+                                            label="Month"
+                                            views={['year', 'month']}
+                                            openTo="month"
+                                            format="MMM YYYY"
+                                            value={monthToDayjs(formData.month)}
+                                            onChange={(newVal) => formDataChange("month", dayjsToMonth(newVal))}
+                                            slotProps={{
+                                                textField: {
+                                                    size: "small",
+                                                    required: true,
+                                                    sx: { minWidth: 160 },
+                                                    error: !!validation.month,
+                                                    helperText: validation.month,
+                                                },
+                                            }}
+                                        />
+
+                                        <FormControl size="small" required sx={{ minWidth: 220, flex: 1 }}>
+                                            <InputLabel id="busUnit-label">Business Unit</InputLabel>
+                                            <Select
+                                                multiple id="busUnit" labelId="busUnit-label"
+                                                input={<OutlinedInput label="Business Unit" />}
+                                                MenuProps={menuStyle}
+                                                value={formData.busUnit}
+                                                error={!!validation.busUnit}
+                                                onChange={(e) => formDataChange("busUnit", e.target.value)}
+                                                renderValue={(selected) =>
+                                                    bUnits.filter((b) => selected.includes(b.id)).map((b) => b.bu_name).join(", ")
+                                                }
+                                            >
+                                                {bUnits.map((item) => (
+                                                    <MenuItem key={item.id} value={item.id} style={{ fontSize: "11px" }}>
+                                                        <Checkbox size="small" checked={formData.busUnit.includes(item.id)} />
+                                                        <ListItemText primary={item.bu_name} primaryTypographyProps={{ fontSize: 11 }} />
+                                                    </MenuItem>
+                                                ))}
+                                            </Select>
+                                            {validation.busUnit && <span style={{ color: "#d32f2f", fontSize: "9px", padding: "5px 0px 0px 12px" }}>{validation.busUnit}</span>}
+                                        </FormControl>
+                                    </Box>
+
+                                    <FormControl fullWidth size="small" required={formData.relateTo === "0"}>
+                                        <InputLabel id="marketBrand-label">Brand</InputLabel>
+                                        <Select id='marketBrand' label="Brand" labelId="marketBrand-label" variant="outlined" MenuProps={menuStyle}
+                                            value={formData.brand} error={!!validation.brand}
+                                            onChange={(e) => formDataChange("brand", e.target.value)}
+                                        >
+                                            <MenuItem style={{ fontSize: "11px" }} value="">Select Brand</MenuItem>
+                                            {brands?.map((item, index) => (
+                                                <MenuItem key={item.id || index} style={{ fontSize: "11px" }} value={item.id}>{item?.sub_name}</MenuItem>
+                                            ))}
+                                        </Select>
+                                        {validation.brand && <span style={{ color: "#d32f2f", fontSize: "9px", padding: "5px 0px 0px 12px" }}>{validation.brand}</span>}
+                                    </FormControl>
+
+                                    <Box sx={{ display: 'flex', gap: 2, flexWrap: 'wrap', alignItems: 'center' }}>
+                                        <FormControl>
+                                            <FormLabel sx={{ fontSize: '0.85rem' }}>Related To</FormLabel>
+                                            <RadioGroup row value={formData.relateTo}
+                                                onChange={(e) => {
+                                                    formDataChange("relateTo", e.target.value);
+                                                    if (e.target.value === "1") setValidations((p) => ({ ...p, brand: "" }));
+                                                }}>
+                                                <FormControlLabel value="0" control={<Radio size="small" />} label="Product" />
+                                                <FormControlLabel value="1" control={<Radio size="small" />} label="General" />
+                                            </RadioGroup>
+                                        </FormControl>
+
+                                        <FormControl size="small" required sx={{ minWidth: 200, flex: 1 }}>
+                                            <InputLabel id="marketType-label">Type</InputLabel>
+                                            <Select id='marketType' label="Type" labelId="marketType-label" variant="outlined" MenuProps={menuStyle}
+                                                value={formData.type} error={!!validation.type}
+                                                onChange={(e) => formDataChange("type", e.target.value)}
+                                            >
+                                                <MenuItem style={{ fontSize: "11px" }} value="">Select Type</MenuItem>
+                                                {types?.map((item, index) => (
+                                                    <MenuItem key={item.id || index} style={{ fontSize: "11px" }} value={item.id}>{item?.market_samp_type}</MenuItem>
+                                                ))}
+                                            </Select>
+                                            {validation.type && <span style={{ color: "#d32f2f", fontSize: "9px", padding: "5px 0px 0px 12px" }}>{validation.type}</span>}
+                                        </FormControl>
+                                    </Box>
+
                                     <TextField
-                                        type="month" size="small" label="Month" required
-                                        InputLabelProps={{ shrink: true }}
-                                        sx={{ minWidth: 160 }}
-                                        value={formData.month}
-                                        onChange={(e) => formDataChange("month", e.target.value)}
-                                        error={!!validation.month}
-                                        helperText={validation.month}
+                                        value={formData.description}
+                                        onChange={(e) => {
+                                            const onlyText = e.target.value.replace(/[^a-zA-Z0-9_\-\/ ]/g, "").replace(/^\s+/, "");
+                                            formDataChange("description", onlyText)
+                                        }}
+                                        size='small' variant='outlined' label="Description"
+                                        multiline minRows={3}
                                     />
-
-                                    <FormControl size="small" required sx={{ minWidth: 220, flex: 1 }}>
-                                        <InputLabel id="busUnit-label">Business Unit</InputLabel>
-                                        <Select
-                                            multiple id="busUnit" labelId="busUnit-label"
-                                            input={<OutlinedInput label="Business Unit" />}
-                                            MenuProps={menuStyle}
-                                            value={formData.busUnit}
-                                            error={!!validation.busUnit}
-                                            onChange={(e) => formDataChange("busUnit", e.target.value)}
-                                            renderValue={(selected) =>
-                                                bUnits.filter((b) => selected.includes(b.id)).map((b) => b.bu_name).join(", ")
-                                            }
-                                        >
-                                            {bUnits.map((item) => (
-                                                <MenuItem key={item.id} value={item.id} style={{ fontSize: "11px" }}>
-                                                    <Checkbox size="small" checked={formData.busUnit.includes(item.id)} />
-                                                    <ListItemText primary={item.bu_name} primaryTypographyProps={{ fontSize: 11 }} />
-                                                </MenuItem>
-                                            ))}
-                                        </Select>
-                                        {validation.busUnit && <span style={{ color: "#d32f2f", fontSize: "9px", padding: "5px 0px 0px 12px" }}>{validation.busUnit}</span>}
-                                    </FormControl>
                                 </Box>
-
-                                <FormControl fullWidth size="small" required={formData.relateTo === "0"}>
-                                    <InputLabel id="marketBrand-label">Brand</InputLabel>
-                                    <Select id='marketBrand' label="Brand" labelId="marketBrand-label" variant="outlined" MenuProps={menuStyle}
-                                        value={formData.brand} error={!!validation.brand}
-                                        onChange={(e) => formDataChange("brand", e.target.value)}
+                                {(!decodedId && [0, 1, 2].includes(Number(accStat))) && (
+                                    <Button onClick={() => showSubmitConfirmation()} sx={{ mt: 2, textTransform: 'none' }} color="primary" variant='contained'>Create</Button>
+                                )}
+                                {(decodedId && [0, 2].includes(Number(accStat))) && (
+                                    <Button
+                                        onClick={() => showSubmitConfirmation()}
+                                        sx={{ mt: 2, textTransform: 'none' }}
+                                        color="primary"
+                                        variant='contained'
+                                        disabled={isUnchanged}
                                     >
-                                        <MenuItem style={{ fontSize: "11px" }} value="">Select Brand</MenuItem>
-                                        {brands?.map((item, index) => (
-                                            <MenuItem key={item.id || index} style={{ fontSize: "11px" }} value={item.id}>{item?.sub_name}</MenuItem>
-                                        ))}
-                                    </Select>
-                                    {validation.brand && <span style={{ color: "#d32f2f", fontSize: "9px", padding: "5px 0px 0px 12px" }}>{validation.brand}</span>}
-                                </FormControl>
+                                        Update
+                                    </Button>
+                                )}
+                            </TabPanel>
 
-                                <Box sx={{ display: 'flex', gap: 2, flexWrap: 'wrap', alignItems: 'center' }}>
-                                    <FormControl>
-                                        <FormLabel sx={{ fontSize: '0.85rem' }}>Related To</FormLabel>
-                                        <RadioGroup row value={formData.relateTo}
-                                            onChange={(e) => {
-                                                formDataChange("relateTo", e.target.value);
-                                                if (e.target.value === "1") setValidations((p) => ({ ...p, brand: "" }));
-                                            }}>
-                                            <FormControlLabel value="0" control={<Radio size="small" />} label="Product" />
-                                            <FormControlLabel value="1" control={<Radio size="small" />} label="General" />
-                                        </RadioGroup>
-                                    </FormControl>
-
-                                    <FormControl size="small" required sx={{ minWidth: 200, flex: 1 }}>
-                                        <InputLabel id="marketType-label">Type</InputLabel>
-                                        <Select id='marketType' label="Type" labelId="marketType-label" variant="outlined" MenuProps={menuStyle}
-                                            value={formData.type} error={!!validation.type}
-                                            onChange={(e) => formDataChange("type", e.target.value)}
-                                        >
-                                            <MenuItem style={{ fontSize: "11px" }} value="">Select Type</MenuItem>
-                                            {types?.map((item, index) => (
-                                                <MenuItem key={item.id || index} style={{ fontSize: "11px" }} value={item.id}>{item?.market_samp_type}</MenuItem>
+                            {/*---------------- View section--------------- */}
+                            <TabPanel value="2" sx={{ padding: 0 }}>
+                                <Box sx={{ display: 'flex', gap: 2, flexWrap: 'wrap', p: 2 }}>
+                                    <DatePicker
+                                        label="Month"
+                                        views={['year', 'month']}
+                                        openTo="month"
+                                        format="MMM YYYY"
+                                        value={monthToDayjs(filterMonth)}
+                                        onChange={(newVal) => {
+                                            const m = dayjsToMonth(newVal);
+                                            if (m) setFilterMonth(m);   // ignore empty/invalid, same as before
+                                        }}
+                                        slotProps={{ textField: { size: "small" } }}
+                                    />
+                                    <FormControl size="small" sx={{ minWidth: 200 }}>
+                                        <InputLabel id="filterBU-label">Business Unit</InputLabel>
+                                        <Select labelId="filterBU-label" label="Business Unit" MenuProps={menuStyle}
+                                            value={filterBU} onChange={(e) => setFilterBU(e.target.value)}>
+                                            <MenuItem style={{ fontSize: "11px" }} value={0}>All</MenuItem>
+                                            {bUnits.map((item) => (
+                                                <MenuItem key={item.id} style={{ fontSize: "11px" }} value={item.id}>{item.bu_name}</MenuItem>
                                             ))}
                                         </Select>
-                                        {validation.type && <span style={{ color: "#d32f2f", fontSize: "9px", padding: "5px 0px 0px 12px" }}>{validation.type}</span>}
                                     </FormControl>
                                 </Box>
-
-                                <TextField
-                                    value={formData.description}
-                                    onChange={(e) => {
-                                        const onlyText = e.target.value.replace(/[^a-zA-Z0-9_\-\/ ]/g, "").replace(/^\s+/, "");
-                                        formDataChange("description", onlyText)
-                                    }}
-                                    size='small' variant='outlined' label="Description"
-                                    multiline minRows={3}
-                                />
-                            </Box>
-                            {(!decodedId && [0, 1, 2].includes(Number(accStat))) && (
-                                <Button onClick={() => showSubmitConfirmation()} sx={{ mt: 2, textTransform: 'none' }} color="primary" variant='contained'>Create</Button>
-                            )}
-                            {(decodedId && [0, 2].includes(Number(accStat))) && (
-                                <Button
-                                    onClick={() => showSubmitConfirmation()}
-                                    sx={{ mt: 2, textTransform: 'none' }}
-                                    color="primary"
-                                    variant='contained'
-                                    disabled={isUnchanged}
-                                >
-                                    Update
-                                </Button>
-                            )}
-                        </TabPanel>
-
-                        {/*---------------- View section--------------- */}
-                        <TabPanel value="2" sx={{ padding: 0 }}>
-                            <Box sx={{ display: 'flex', gap: 2, flexWrap: 'wrap', p: 2 }}>
-                                <TextField
-                                    type="month" size="small" label="Month"
-                                    InputLabelProps={{ shrink: true }}
-                                    value={filterMonth}
-                                    onChange={(e) => e.target.value && setFilterMonth(e.target.value)}
-                                />
-                                <FormControl size="small" sx={{ minWidth: 200 }}>
-                                    <InputLabel id="filterBU-label">Business Unit</InputLabel>
-                                    <Select labelId="filterBU-label" label="Business Unit" MenuProps={menuStyle}
-                                        value={filterBU} onChange={(e) => setFilterBU(e.target.value)}>
-                                        <MenuItem style={{ fontSize: "11px" }} value={0}>All</MenuItem>
-                                        {bUnits.map((item) => (
-                                            <MenuItem key={item.id} style={{ fontSize: "11px" }} value={item.id}>{item.bu_name}</MenuItem>
-                                        ))}
-                                    </Select>
-                                </FormControl>
-                            </Box>
-                            <DataTable columns={columns} data={tableData} loading={loading} />
-                        </TabPanel>
-                    </TabContext>
+                                <DataTable columns={columns} data={tableData} loading={loading} />
+                            </TabPanel>
+                        </TabContext>
+                    </Box>
                 </Box>
-            </Box>
-            <ConfirmationDialog
-                open={confirmationDialog.open}
-                onClose={closeConfirmationDialog}
-                onConfirm={confirmationDialog.onConfirm}
-                title={confirmationDialog.title}
-                message={confirmationDialog.message}
-                confirmText={confirmationDialog.confirmText}
-                cancelText={confirmationDialog.cancelText}
-                loading={confirmationDialog.loading}
-                confirmColor={confirmationDialog.confirmColor}
-            />
-        </Layout>
+                <ConfirmationDialog
+                    open={confirmationDialog.open}
+                    onClose={closeConfirmationDialog}
+                    onConfirm={confirmationDialog.onConfirm}
+                    title={confirmationDialog.title}
+                    message={confirmationDialog.message}
+                    confirmText={confirmationDialog.confirmText}
+                    cancelText={confirmationDialog.cancelText}
+                    loading={confirmationDialog.loading}
+                    confirmColor={confirmationDialog.confirmColor}
+                />
+            </Layout>
+        </LocalizationProvider>
     )
 }
 

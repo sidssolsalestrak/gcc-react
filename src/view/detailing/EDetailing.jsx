@@ -272,7 +272,7 @@ const EDetailing = () => {
                         <InputLabel id="buSel">Business Unit</InputLabel>
                         <Select labelId="buSel" label="Business Unit" value={buId} onChange={(e) => setBuId(e.target.value)}>
                             <MenuItem style={{ fontSize: "11px" }} value="0">Select Business Unit</MenuItem>
-                            {brands.map((b) => <MenuItem key={b.id} style={{ fontSize: "11px" }} value={String(b.id)}>{b.brand_name}</MenuItem>)}
+                            {brands.map((b) => <MenuItem key={b.id} style={{ fontSize: "11px" }} value={String(b.id)}>{b.bu_name}</MenuItem>)}
                         </Select>
                     </FormControl>
                     <FormControl size="small" sx={{ width: 260 }}>
