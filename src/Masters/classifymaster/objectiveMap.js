@@ -31,6 +31,13 @@ export default function ObjectiveMap() {
     const [hdnSelObjectives, setHdnSelObjectives] = useState([])
     const [userTypeError, setUserTypeError] = useState(false)
     const [objError, setObjError] = useState(false)
+    const [accStat, setAccStat] = useState(null)
+
+    /*---------- permissions ---------*/
+    // null check is needed because Number(null) is 0, which would grant full access
+    const hasStat = (allowed) => accStat !== null && allowed.includes(Number(accStat))
+    const canAdd = hasStat([0, 1, 2])
+    const canModify = hasStat([0, 2]) // edit, update, delete
 
     const [masterPanel, setMasterPanel] = useState({});
     const mapLabel = masterPanel["OMAP"] || "Objective Map"
@@ -45,6 +52,27 @@ export default function ObjectiveMap() {
         };
         loadMasterPanel();
     }, []);
+
+    /*---------- access status ---------*/
+    useEffect(() => {
+        const resolveAccStat = async () => {
+            try {
+                const res = await api.post("/getAccStat", {
+                    menu_url: "masters/objectiveMap",
+                })
+
+                const stat = res.data?.data?.acc_stat
+                if (stat !== null && stat !== undefined) {
+                    localStorage.setItem("acc_stat", stat)
+                    setAccStat(String(stat))
+                }
+            } catch (err) {
+                console.log(err)
+            }
+        }
+
+        resolveAccStat()
+    }, [])
 
     const [confirmationDialog, setConfirmationDialog] = useState({
         open: false, title: "", message: "", onConfirm: null,
@@ -159,12 +187,37 @@ export default function ObjectiveMap() {
         }
     }
 
+    const handleFormSubmit = () => {
+        setUserTypeError(false)
+        setObjError(false)
+        if (!selUserType || Number(selUserType.id) === 0) {
+            setUserTypeError(true)
+            toast.error("Please fix all mandatory fields")
+            return
+        }
+        if (selObjectives.length === 0) {
+            toast.error(`Please Select atleast one ${objLabel} !`)
+            setObjError(true)
+            return
+        }
+        setConfirmationDialog(prev => ({
+            ...prev,
+            open: true,
+            title: `${decodedUserId ? "Edit" : "Add"} ${mapLabel}`,
+            message: !decodedUserId ? `Are you sure ? If Data for ${selUserName} exist, it will be overridden..!` : `Are you sure want to edit this ${mapLabel}`,
+            confirmText: decodedUserId ? "Update" : "Add",
+            cancelText: "Cancel",
+            confirmColor: "primary",
+            onConfirm: () => handleSubmit()
+        }))
+    }
+
     const columns = [
         { field: "si_no", headerName: "#", filterable: true, sortable: true },
         { field: "user_name", headerName: `${userLabel.toUpperCase()} TYPE`, filterable: true, sortable: true },
         {
             field: "action", headerName: "Action", filterable: false,
-            renderCell: (row) => (
+            renderCell: (row) => canModify && (
                 <>
                     <IconButton className='updateBtn' size="small" onClick={() => {
                         setUserTypeError(false)
@@ -266,41 +319,20 @@ export default function ObjectiveMap() {
                                 ))}
                             </FormControl>
 
-                            <Button
-                                onClick={() => {
-                                    setUserTypeError(false)
-                                    setObjError(false)
-                                    if (!selUserType || Number(selUserType.id) === 0) {
-                                        setUserTypeError(true)
-                                        toast.error("Please fix all mandatory fields")
-                                        return
+                            {(decodedUserId ? canModify : canAdd) && (
+                                <Button
+                                    onClick={handleFormSubmit}
+                                    variant="contained"
+                                    sx={{ width: '2rem', textTransform: 'none', mb: 3 }}
+                                    disabled={
+                                        decodedUserId
+                                            ? [...selObjectives].sort().join(",") === [...hdnSelObjectives].sort().join(",")
+                                            : false
                                     }
-                                    if (selObjectives.length === 0) {
-                                        toast.error(`Please Select atleast one ${objLabel} !`)
-                                        setObjError(true)
-                                        return
-                                    }
-                                    setConfirmationDialog(prev => ({
-                                        ...prev,
-                                        open: true,
-                                        title: `${decodedUserId ? "Edit" : "Add"} ${mapLabel}`,
-                                        message: !decodedUserId ? `Are you sure ? If Data for ${selUserName} exist, it will be overridden..!` : `Are you sure want to edit this ${mapLabel}`,
-                                        confirmText: decodedUserId ? "Update" : "Add",
-                                        cancelText: "Cancel",
-                                        confirmColor: "primary",
-                                        onConfirm: () => handleSubmit()
-                                    }))
-                                }}
-                                variant="contained"
-                                sx={{ width: '2rem', textTransform: 'none', mb: 3 }}
-                                disabled={
-                                    decodedUserId
-                                        ? [...selObjectives].sort().join(",") === [...hdnSelObjectives].sort().join(",")
-                                        : false
-                                }
-                            >
-                                {decodedUserId ? "Update" : "Create"}
-                            </Button>
+                                >
+                                    {decodedUserId ? "Update" : "Create"}
+                                </Button>
+                            )}
                         </Box>
                     )}
 
