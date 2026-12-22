@@ -36,6 +36,12 @@ const emptyMapErrors = { cat: "", sub: "" };
 const UPLOAD_SUB_IMG_URL = "/uploadDetSubImage";
 const DELETE_SUB_URL = "/deleteDetSub";
 
+const TEAM_OPTIONS = [
+    { id: 1, team_name: "Medical Representative" },
+    { id: 2, team_name: "Key Account Manager" },
+    { id: 3, team_name: "Merchandiser" }
+];
+
 const ALLOWED_EXT = {
     1: { exts: ["zip"], msg: "Please Select .zip file to Upload" },
     2: { exts: ["pdf"], msg: "Please Select pdf file to Upload" },
@@ -76,6 +82,13 @@ const resolveFileUrl = (path) => {
     const base = String(api.defaults.baseURL || "").replace(/\/+$/, "");
     return `${base}/${value.replace(/^\/+/, "")}`;
 };
+
+// Turns "1,3" (or a single number) into [1, 3]
+const toIdArray = (value) =>
+    String(value ?? "")
+        .split(",")
+        .map(Number)
+        .filter(Boolean);
 
 function SubPreviewImage({ src, name, stamp }) {
     const [failed, setFailed] = useState(false);
@@ -198,11 +211,11 @@ function AddNewDetailingMRT() {
 
     const [form, setForm] = useState({
         type: 0,
-        Buisnessunit: 0,
+        Buisnessunit: [],
         range: -1,
         title: "",
         region: [],
-        team: 0,
+        team: [],
         file: null
     });
 
@@ -348,21 +361,19 @@ function AddNewDetailingMRT() {
                 return null;
             }
 
-            let team = 0;
-            if (Number(row.med_stat) === 1) team = 1;
-            else if (Number(row.kam_stat) === 1) team = 2;
-            else if (Number(row.mer_stat) === 1) team = 3;
+            const team = [];
+            if (Number(row.med_stat) === 1) team.push(1);
+            if (Number(row.kam_stat) === 1) team.push(2);
+            if (Number(row.mer_stat) === 1) team.push(3);
 
             const loadedType = Number(row.doc_type_id) || 0;
 
             setForm({
                 type: loadedType,
-                Buisnessunit: Number(row.cat_id) || 0,
+                Buisnessunit: toIdArray(row.cat_id),
                 range: Number(row.subcat_id) || 0,
                 title: row.doc_title || "",
-                region: row.reg_id
-                    ? String(row.reg_id).split(",").filter(Boolean).map((val) => Number(val))
-                    : [],
+                region: toIdArray(row.reg_id),
                 team,
                 file: null
             });
@@ -485,7 +496,11 @@ function AddNewDetailingMRT() {
     const handleConfirmSubmit = async () => {
         try {
             setModifyLoading(true);
-            const buName = buisnessunitoption.find((val) => String(val.id) === String(form.Buisnessunit))?.bu_name || "";
+            const selectedBuIds = form.Buisnessunit.map((id) => String(id));
+            const buName = buisnessunitoption
+                .filter((val) => selectedBuIds.includes(String(val.id)))
+                .map((val) => val.bu_name)
+                .join(",");
             const selectedRegIds = form.region.map((id) => String(id));
             const regName = regoption
                 .filter((val) => selectedRegIds.includes(String(val.id)))
@@ -496,13 +511,13 @@ function AddNewDetailingMRT() {
             fd.append("id", decodedId);
             fd.append("hidden_zip", hiddenZip);
             fd.append("type", form.type);
-            fd.append("business_unit", form.Buisnessunit);
+            fd.append("business_unit", selectedBuIds.join(","));
             fd.append("bu_name", buName);
             fd.append("range", form.range);
             fd.append("title", form.title);
             fd.append("region", selectedRegIds.join(","));
             fd.append("reg_name", regName);
-            fd.append("team", form.team);
+            fd.append("team", form.team.join(","));
             fd.append("mode", mode);
             if (form.file) fd.append("file", form.file);
 
@@ -539,11 +554,11 @@ function AddNewDetailingMRT() {
         const fileMissing = decodedId > 0 ? !form.file && !hiddenZip : !form.file;
 
         if (!form.type) newErrors.type = "Please select type";
-        if (!form.Buisnessunit) newErrors.Buisnessunit = "Please select business unit";
+        if (form.Buisnessunit.length === 0) newErrors.Buisnessunit = "Please select business unit";
         if (Number(form.range) === -1) newErrors.range = "Please select range";
         if (!form.title.trim()) newErrors.title = "Please enter Document title";
         if (form.region.length === 0) newErrors.region = "Please select region";
-        if (!form.team) newErrors.team = "Please select team";
+        if (form.team.length === 0) newErrors.team = "Please select team";
         if (fileMissing) newErrors.file = "Please select file to Upload";
         setErrors(newErrors);
 
@@ -1214,23 +1229,22 @@ function AddNewDetailingMRT() {
                     </Grid>
 
                     <Grid size={{ xs: 12, md: 3, lg: 3 }}>
-                        <FormControl fullWidth size="small" error={Boolean(errors.Buisnessunit)}>
-                            <InputLabel id="buLabel">Business Unit *</InputLabel>
-                            <Select
-                                labelId="buLabel"
-                                label="Business Unit *"
-                                name="Buisnessunit"
-                                value={form.Buisnessunit}
-                                onChange={handleChange}
-                                MenuProps={menuStyle}
-                            >
-                                <MenuItem value={0}>Select Business Unit</MenuItem>
-                                {buisnessunitoption.map((val) => (
-                                    <MenuItem value={val.id} key={val.id}>{val.bu_name}</MenuItem>
-                                ))}
-                            </Select>
-                            {errors.Buisnessunit && <FormHelperText>{errors.Buisnessunit}</FormHelperText>}
-                        </FormControl>
+                        <CommonAppSelect
+                            label="Business Unit"
+                            value={form.Buisnessunit}
+                            onChange={(e) => handleChange({ target: { name: "Buisnessunit", value: e.target.value } })}
+                            multiple
+                            options={buisnessunitoption}
+                            valueKey="id"
+                            labelKey="bu_name"
+                            error={Boolean(errors.Buisnessunit)}
+                            required={true}
+                        />
+                        {errors.Buisnessunit && (
+                            <Typography sx={{ color: "#d32f2f", fontSize: "9px", ml: 1 }}>
+                                {errors.Buisnessunit}
+                            </Typography>
+                        )}
                     </Grid>
 
                     <Grid size={{ xs: 12, md: 3, lg: 3 }}>
@@ -1290,23 +1304,22 @@ function AddNewDetailingMRT() {
                     </Grid>
 
                     <Grid size={{ xs: 12, md: 3, lg: 3 }}>
-                        <FormControl fullWidth size="small" error={Boolean(errors.team)}>
-                            <InputLabel id="team">Team *</InputLabel>
-                            <Select
-                                labelId="team"
-                                label="Team *"
-                                name="team"
-                                value={form.team}
-                                onChange={handleChange}
-                                MenuProps={menuStyle}
-                            >
-                                <MenuItem value={0}>Select Team</MenuItem>
-                                <MenuItem value={1}>Medical Representative</MenuItem>
-                                <MenuItem value={2}>Key Account Manager</MenuItem>
-                                <MenuItem value={3}>Merchandiser</MenuItem>
-                            </Select>
-                            {errors.team && <FormHelperText>{errors.team}</FormHelperText>}
-                        </FormControl>
+                        <CommonAppSelect
+                            label="Team"
+                            value={form.team}
+                            onChange={(e) => handleChange({ target: { name: "team", value: e.target.value } })}
+                            multiple
+                            options={TEAM_OPTIONS}
+                            valueKey="id"
+                            labelKey="team_name"
+                            error={Boolean(errors.team)}
+                            required={true}
+                        />
+                        {errors.team && (
+                            <Typography sx={{ color: "#d32f2f", fontSize: "9px", ml: 1 }}>
+                                {errors.team}
+                            </Typography>
+                        )}
                     </Grid>
 
                     <Grid size={{ xs: 12, md: 3, lg: 3 }}>
