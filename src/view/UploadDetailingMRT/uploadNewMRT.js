@@ -64,6 +64,7 @@ function UploadDetailingList() {
   const [mapEditOrd, setMapEditOrd] = useState(null);
   const [mapForm, setMapForm] = useState(emptyMapForm);
   const [mapErrors, setMapErrors] = useState(emptyMapErrors);
+  const [originalMap, setOriginalMap] = useState(null);
   const [confirmationDialog, setConfirmationDialog] = useState({
     open: false,
     title: "",
@@ -73,6 +74,12 @@ function UploadDetailingList() {
     cancelText: "Cancel",
     confirmColor: "primary"
   });
+
+  const isMapChanged =
+    mapForm.map_id === 0 ||
+    ["cat", "sub", "rep", "sort"].some(
+      (key) => Number(mapForm[key]) !== Number(originalMap?.[key])
+    );
 
   useEffect(() => {
     const fetchCatTypeData = async () => {
@@ -149,28 +156,58 @@ function UploadDetailingList() {
       setMapSortOptions([]);
       return;
     }
+
+    let cancelled = false;
+
     const fetchSort = async () => {
       try {
         const response = await api.post("/getMapSortOrder", {
           doc_cat_sub_id: mapForm.sub,
           rep_form_id: mode === 1 ? mapForm.rep : 0
         });
+
+        if (cancelled) return;
+
         const options = Array.isArray(response.data.data) ? response.data.data : [];
         setMapSortOptions(options);
+
+        const own = options.find((o) => Number(o.id) === Number(mapForm.map_id));
+        let match = null;
+
         if (mapEditOrd !== null) {
-          const target = Number(mapEditOrd) - 1.0001;
-          const match = options.find(
-            (o) => Number(o.id) !== Number(mapForm.map_id) && Math.abs(Number(o.ord_id) - target) < 0.00005
-          );
-          if (match) setMapForm((prev) => ({ ...prev, sort: Number(match.id) }));
+          match =
+            own ||
+            options
+              .filter((o) => Number(o.ord_id) < Number(mapEditOrd))
+              .sort((a, b) => Number(b.ord_id) - Number(a.ord_id))[0];
           setMapEditOrd(null);
+        } else if (
+          mapForm.map_id > 0 &&
+          Number(mapForm.sort) === -1 &&
+          Number(mapForm.sub) === Number(originalMap?.sub) &&
+          Number(mapForm.rep) === Number(originalMap?.rep)
+        ) {
+          match = own;
+        }
+
+        if (match) {
+          setMapForm((prev) => ({ ...prev, sort: Number(match.id) }));
+          setOriginalMap((prev) => prev && { ...prev, sort: Number(match.id) });
         }
       } catch (err) {
-        console.log("sort order err", err);
+        if (!cancelled) {
+          console.log("sort order err", err);
+          setMapSortOptions([]);
+        }
       }
     };
+
     fetchSort();
-  }, [mapForm.sub, mapForm.rep, mapOpen]);
+
+    return () => {
+      cancelled = true;
+    };
+  }, [mapOpen, mapForm.map_id, mapForm.sub, mapForm.rep, mapForm.sort, mapEditOrd]);
 
   const closeConfirmationDialog = () => {
     setConfirmationDialog((prev) => ({ ...prev, open: false }));
@@ -253,15 +290,17 @@ function UploadDetailingList() {
   };
 
   const handleMapEdit = (row) => {
-    setMapErrors(emptyMapErrors);
-    setMapEditOrd(row.ord_id !== null && row.ord_id !== undefined ? row.ord_id : null);
-    setMapForm({
+    const values = {
       map_id: Number(row.map_id) || 0,
       cat: Number(row.doc_cat_id) || 0,
       sub: Number(row.doc_cat_sub_id) || 0,
       rep: Number(row.rep_form_id) || 0,
       sort: -1
-    });
+    };
+    setMapErrors(emptyMapErrors);
+    setMapEditOrd(row.ord_id ?? null);
+    setMapForm(values);
+    setOriginalMap(values);
   };
 
   const handleMapSave = () => {
@@ -279,7 +318,9 @@ function UploadDetailingList() {
       ...prev,
       open: true,
       title: "Confirmation",
-      message: "Are you sure you want Add Mapping?",
+      message: mapForm.map_id === 0
+        ? "Are you sure you want Add Mapping?"
+        : "Are you sure you want Update Mapping?",
       confirmText: "Yes",
       cancelText: "Cancel",
       confirmColor: "primary",
@@ -292,7 +333,7 @@ function UploadDetailingList() {
             doc_cat_id: mapForm.cat,
             doc_cat_sub_id: mapForm.sub,
             rep_form_id: mode === 1 ? mapForm.rep : 0,
-            ord_id: mapForm.sort
+            ord_id: mapForm.map_id && mapForm.sort === originalMap?.sort ? 0 : mapForm.sort
           });
           if (response.data.status === 200) {
             toast.success("Mapped Successfuly");
@@ -566,12 +607,13 @@ function UploadDetailingList() {
                   labelId="mapsort"
                   label="Sorting Order"
                   value={mapForm.sort}
-                  onChange={(e) => setMapForm((prev) => ({ ...prev, sort: e.target.value }))}
+                  onChange={(e) => setMapForm((prev) => ({ ...prev, sort: Number(e.target.value) }))}
+                  MenuProps={{ PaperProps: { style: { maxHeight: 200 } } }}
                 >
                   <MenuItem value={-1}>Sorting Order</MenuItem>
                   {mapSortOptions.map((val) => (
                     <MenuItem value={Number(val.id)} key={val.id}>
-                      {Number(val.dn_ord_id)} - {val.doc_sub_name}
+                      {val.doc_sub_name}
                     </MenuItem>
                   ))}
                 </Select>
@@ -586,7 +628,7 @@ function UploadDetailingList() {
                   </Button>
                 ) : (
                   <>
-                    <Button size="small" variant="contained" color="warning" disabled={modifyLoading} onClick={handleMapSave}>
+                    <Button size="small" variant="contained" color="warning" disabled={modifyLoading || !isMapChanged} onClick={handleMapSave}>
                       Update
                     </Button>
                     <Button
