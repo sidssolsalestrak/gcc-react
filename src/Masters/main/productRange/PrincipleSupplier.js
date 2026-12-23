@@ -357,6 +357,7 @@ const PrincipleSupplier = () => {
         <Layout breadcrumb={[
             { label: "Home", path: "/" },
             { label: "Masters", path: location.pathname },
+             { label: "Master Classification", path: location.pathname },
             { label: supLabel },
         ]}>
             <Box

@@ -248,6 +248,7 @@ export default function PerceptionLadder() {
             breadcrumb={[
                 { label: "Home", path: "/" },
                 { label: "Masters", path: "/masters/perceptionLadder" },
+                 { label: "Account Profile", path: "/masters/perceptionLadder" },
                 { label: plLabel, path: location.pathname },
             ]}>
             <Box

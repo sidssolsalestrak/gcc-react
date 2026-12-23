@@ -245,6 +245,7 @@ export default function PosMaterial() {
             breadcrumb={[
                 { label: "Home", path: "/" },
                 { label: "Masters", path: "/masters/pos" },
+                { label: "Account Profile", path: "/masters/pos" },
                 { label: posLabel, path: location.pathname },
             ]}>
             <Box

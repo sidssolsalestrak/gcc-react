@@ -433,7 +433,7 @@ const ViewProduct = () => {
         <Layout breadcrumb={[
             { label: "Home", path: "/" },
             { label: "Master", path: location.pathname },
-            { label: "Main", path: location.pathname },
+            { label: "Master Classification", path: location.pathname },
             { label: `${prodLabel} View` },
         ]}>
             <Box sx={headContainer}>

@@ -253,6 +253,7 @@ export default function SampleMap() {
             breadcrumb={[
                 { label: "Home", path: "/" },
                 { label: "Master", path: '/masters/sampleMap' },
+                 { label: "Master Classification", path: '/masters/sampleMap' },
                 { label: mapLabel, path: '/masters/sampleMap' },
             ]}
         >

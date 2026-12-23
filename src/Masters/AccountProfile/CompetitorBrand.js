@@ -244,6 +244,7 @@ export default function CompitatorBrands() {
             breadcrumb={[
                 { label: "Home", path: "/" },
                 { label: "Masters", path: "/masters/compitator" },
+                 { label: "Account Profile", path: "/masters/compitator" },
                 { label: compLabel, path: location.pathname },
             ]}>
             <Box

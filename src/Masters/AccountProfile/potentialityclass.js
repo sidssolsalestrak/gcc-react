@@ -263,6 +263,7 @@ export default function Potentialityclass() {
             breadcrumb={[
                 { label: "Home", path: "/" },
                 { label: "Master", path: "/masters/potential" },
+                 { label: "Account Profile", path: "/masters/potential" },
                 { label: potLabel, path: location.pathname },
             ]}>
             <Box

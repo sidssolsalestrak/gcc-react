@@ -259,6 +259,7 @@ export default function Objective() {
             breadcrumb={[
                 { label: "Home", path: "/" },
                 { label: "Master", path: "/masters/objective" },
+                 { label: "Master Classification", path: "/masters/objective" },
                 { label: objLabel, path: location.pathname },
             ]}>
             <Box

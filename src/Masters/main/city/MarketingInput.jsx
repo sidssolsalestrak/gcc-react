@@ -366,7 +366,7 @@ const MarketingInput = () => {
             <Layout breadcrumb={[
                 { label: "Home", path: "/" },
                 { label: "Master", path: location.pathname },
-                { label: "Main", path: location.pathname },
+                { label: "Master Classification", path: location.pathname },
                 { label: "Marketing Input" },
             ]}>
                 <Box p={2} sx={{ borderRadius: 1 }} display="flex" flexDirection="column" gap={2}>

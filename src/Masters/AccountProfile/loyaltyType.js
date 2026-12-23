@@ -243,6 +243,7 @@ export default function LoyaltyType() {
             breadcrumb={[
                 { label: "Home", path: "/" },
                 { label: "Master", path: "/masters/loyalty" },
+                 { label: "Account Profile", path: "/masters/loyalty" },
                 { label: loyaltyLabel, path: location.pathname },
             ]}>
             <Box
