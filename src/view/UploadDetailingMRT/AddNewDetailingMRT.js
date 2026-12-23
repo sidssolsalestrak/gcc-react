@@ -171,6 +171,7 @@ function AddNewDetailingMRT() {
     const [mapErrors, setMapErrors] = useState(emptyMapErrors);
     const [originalForm, setOriginalForm] = useState(null);
     const [originalMap, setOriginalMap] = useState(null);
+    const [sortKey, setSortKey] = useState("");
 
     const isMapChanged =
         mapForm.map_id === 0 ||
@@ -217,6 +218,70 @@ function AddNewDetailingMRT() {
             return next;
         });
     }, [pageGroups]);
+
+
+    useEffect(() => {
+        if (!mapOpen || Number(mapForm.sub) === 0) {
+            setMapSortOptions([]);
+            return;
+        }
+
+        let cancelled = false;
+
+        const fetchSortOptions = async () => {
+            try {
+                const response = await api.post("/getMapSortOrder", {
+                    doc_cat_sub_id: mapForm.sub,
+                    rep_form_id: mode === 1 ? mapForm.rep : 0
+                });
+
+                if (cancelled) return;
+
+                const options = Array.isArray(response.data.data)
+                    ? response.data.data
+                    : [];
+
+                setMapSortOptions(options);
+
+                // When editing an existing mapping, select its own row in the
+                // dropdown once the options for its category and report form load.
+                if (
+                    mapForm.map_id > 0 &&
+                    Number(mapForm.sort) === -1 &&
+                    Number(mapForm.sub) === Number(originalMap?.sub) &&
+                    Number(mapForm.rep) === Number(originalMap?.rep)
+                ) {
+                    const ownMapping = options.find(
+                        (option) => Number(option.id) === Number(mapForm.map_id)
+                    );
+
+                    if (ownMapping) {
+                        setMapForm((prev) => ({
+                            ...prev,
+                            sort: Number(ownMapping.id)
+                        }));
+
+                        setOriginalMap((prev) =>
+                            prev
+                                ? { ...prev, sort: Number(ownMapping.id) }
+                                : prev
+                        );
+                    }
+                }
+            } catch (err) {
+                if (!cancelled) {
+                    console.log("sort order err", err);
+                    setMapSortOptions([]);
+                }
+            }
+        };
+
+        fetchSortOptions();
+
+        return () => {
+            cancelled = true;
+        };
+    }, [mapOpen,mapForm.sub,mapForm.rep,mapForm.map_id,mapForm.sort,originalMap?.sub,originalMap?.rep,mode]);
 
     const [confirmationDialog, setConfirmationDialog] = useState({
         open: false,
@@ -720,6 +785,8 @@ function AddNewDetailingMRT() {
             toast.error("Please fill all required fields");
             return;
         }
+        console.log("map form sort which passes",mapForm.sort)
+        console.log("map sort id which passes",mapForm.map_id && mapForm.sort === originalMap?.sort ? 0 : mapForm.sort)
         setConfirmationDialog((prev) => ({
             ...prev,
             open: true,
@@ -739,7 +806,7 @@ function AddNewDetailingMRT() {
                         doc_cat_id: mapForm.cat,
                         doc_cat_sub_id: mapForm.sub,
                         rep_form_id: mode === 1 ? mapForm.rep : 0,
-                        ord_id: mapForm.sort
+                        ord_id: mapForm.map_id && mapForm.sort === originalMap?.sort ? 0 : mapForm.sort
                     });
                     if (response.data.status === 200) {
                         toast.success("Mapped Successfuly");
@@ -1827,20 +1894,26 @@ function AddNewDetailingMRT() {
                         <Grid size={{ xs: 12, md: 3 }}>
                             <FormControl fullWidth size="small">
                                 <InputLabel id="mapsort">Sorting Order</InputLabel>
-                                <Select
-                                    labelId="mapsort"
-                                    label="Sorting Order"
-                                    value={mapForm.sort}
-                                    onChange={(e) => setMapForm((prev) => ({ ...prev, sort: e.target.value }))}
-                                    MenuProps={{ PaperProps: { style: { maxHeight: 200 } } }}
-                                >
-                                    <MenuItem value={-1}>Sorting Order</MenuItem>
-                                    {mapSortOptions.map((val) => (
-                                        <MenuItem value={Number(val.id)} key={val.id}>
-                                            {Number(val.dn_ord_id)} - {val.doc_sub_name}
-                                        </MenuItem>
-                                    ))}
-                                </Select>
+                                 <Select
+                                labelId="mapsort"
+                                label="Sorting Order"
+                                value={mapForm.sort}
+                                onChange={(e) => {
+                                    setMapForm((prev) => ({
+                                        ...prev,
+                                        sort: Number(e.target.value)
+                                    }));
+                                }}
+                                MenuProps={{ PaperProps: { style: { maxHeight: 200 } } }}
+                            >
+                                <MenuItem value={-1}>Sorting Order</MenuItem>
+
+                                {mapSortOptions.map((val) => (
+                                    <MenuItem value={Number(val.id)} key={val.id}>
+                                    {val.doc_sub_name}
+                                    </MenuItem>
+                                ))}
+                            </Select>
                             </FormControl>
                         </Grid>
 

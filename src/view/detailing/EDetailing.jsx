@@ -23,6 +23,19 @@ const MRT_CAT_ID = 6;     // group 6 uses the MRT upload pages
 
 const safeDecode = (v) => { try { return v ? atob(v) : "0"; } catch { return "0"; } };
 
+// document display order; a missing ds_ord_id goes last
+const ordValue = (d) => {
+    const n = parseFloat(d.ds_ord_id);
+    return Number.isNaN(n) ? Number.MAX_SAFE_INTEGER : n;
+};
+
+const sortDocs = (nodes) => {
+    nodes.forEach((node) => {
+        node.docs.sort((a, b) => ordValue(a) - ordValue(b));
+        sortDocs(node.children);
+    });
+};
+
 // PHP: levels = [group, ...doc_sub_name.split("|")], documents hang on the last level
 const buildTree = (rows) => {
     const tree = [];
@@ -45,6 +58,7 @@ const buildTree = (rows) => {
             level = node.children;
         });
     });
+    sortDocs(tree);
     return tree;
 };
 
