@@ -43,6 +43,11 @@ export default function PromotionalOffers() {
     const merLabel = masterPanel["MERP"] || "Promotional Offers";
     usePageTitle(merLabel)
 
+    // Number(null) is 0, so check for null first
+    const hasAccStat = accStat !== null
+    const canCreate = hasAccStat && [0, 1, 2].includes(Number(accStat))
+    const canModify = hasAccStat && [0, 2].includes(Number(accStat))
+
     useEffect(() => {
         const loadMasterPanel = async () => {
             const data = await getMasterPanel();
@@ -217,22 +222,26 @@ export default function PromotionalOffers() {
     const columns = [
         { field: "si_no", headerName: "#", filterable: true, sortable: true },
         { field: "mer_promo_name", headerName: "Promo Name", filterable: true, sortable: true },
-        {
-            field: "action", headerName: "Action", filterable: false,
+    ]
+
+    if (canModify) {
+        columns.push({
+            field: "action",
+            headerName: "Action",
+            filterable: false,
+            sortable: false,
             renderCell: (row) => (
                 <>
-                    {[0, 2].includes(Number(accStat)) &&
-                        <IconButton className='updateBtn' size="small" onClick={() => handleEdit(row.row.merID)}>
-                            <MdOutlineEdit size={15} />
-                        </IconButton>}
-                    {[0, 2].includes(Number(accStat)) &&
-                        <IconButton className='deleteBtn' size="small" onClick={() => showDeleteConfirmation(row.row.merID)}>
-                            <DeleteIcon size={15} />
-                        </IconButton>}
+                    <IconButton className='updateBtn' size="small" onClick={() => handleEdit(row.row.merID)}>
+                        <MdOutlineEdit size={15} />
+                    </IconButton>
+                    <IconButton className='deleteBtn' size="small" onClick={() => showDeleteConfirmation(row.row.merID)}>
+                        <DeleteIcon size={15} />
+                    </IconButton>
                 </>
             )
-        }
-    ]
+        })
+    }
 
     return (
         <Layout
@@ -279,7 +288,7 @@ export default function PromotionalOffers() {
                                 helperText={merError ? merErrorMsg : ""}
                             />
 
-                            {!decodedEditMerId && [0, 1, 2].includes(Number(accStat)) &&
+                            {!decodedEditMerId && canCreate &&
                                 <Button
                                     variant="contained"
                                     sx={{ width: '2rem', textTransform: 'none' }}
@@ -288,7 +297,7 @@ export default function PromotionalOffers() {
                                     Submit
                                 </Button>
                             }
-                            {decodedEditMerId && [0, 2].includes(Number(accStat)) &&
+                            {decodedEditMerId && canModify &&
                                 <Button
                                     variant="contained"
                                     sx={{ width: '2rem', textTransform: 'none' }}

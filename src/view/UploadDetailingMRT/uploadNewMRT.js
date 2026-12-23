@@ -361,14 +361,12 @@ function UploadDetailingList() {
           <div className="editBtn actionBtn">
             <FaEdit style={{ cursor: "pointer" }} onClick={() => handleMapEdit(row)} />
           </div>
-          {Number(userType) === 2 && (
             <div className="dltBtn actionBtn">
               <FaTrash
                 style={{ cursor: "pointer", color: "red" }}
                 onClick={() => showMapDeleteConfirmation(row)}
               />
             </div>
-          )}
         </div>
       )
     }
@@ -408,14 +406,12 @@ function UploadDetailingList() {
           <div className="editBtn actionBtn">
             <FaEdit style={{ cursor: "pointer" }} onClick={() => handleEdit(row)} />
           </div>
-          {Number(userType) === 2 && (
             <div className="dltBtn actionBtn">
               <FaTrash
                 style={{ cursor: "pointer", color: "red" }}
                 onClick={() => showDeleteConfirmation(row)}
               />
             </div>
-          )}
         </div>
       )
     }

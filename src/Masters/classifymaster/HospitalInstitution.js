@@ -61,6 +61,11 @@ export default function Hospital() {
     const beatLabel = masterPanel["BEAT"] || "Beat";
     usePageTitle(hospLabel || "Hospital / Institution")
 
+    // Number(null) is 0, so check for null first
+    const hasAccStat = accStat !== null
+    const canCreate = hasAccStat && [0, 1, 2].includes(Number(accStat))
+    const canModify = hasAccStat && [0, 2].includes(Number(accStat))
+
     // Beat API returns `id` (not `beatID`)
     const DEFAULT_BEAT = { id: "0", beat_name: `Select ${beatLabel}` }
 
@@ -304,22 +309,26 @@ export default function Hospital() {
         { field: "hosp_addr", headerName: "Address", filterable: true, sortable: true },
         { field: "hosp_tel", headerName: "Telephone", filterable: true, sortable: true },
         { field: "hosp_pin", headerName: "Pin", filterable: true, sortable: true },
-        {
-            field: "action", headerName: "Action", filterable: false,
+    ]
+
+    if (canModify) {
+        columns.push({
+            field: "action",
+            headerName: "Action",
+            filterable: false,
+            sortable: false,
             renderCell: (row) => (
-                <Box sx={{display:'flex'}}>
-                    {[0, 2].includes(Number(accStat)) &&
-                        <IconButton className='updateBtn' size="small" onClick={() => handleEdit(row.row.hospID)}>
-                            <MdOutlineEdit size={15} />
-                        </IconButton>}
-                    {[0, 2].includes(Number(accStat)) &&
-                        <IconButton className='deleteBtn' size="small" onClick={() => showDeleteConfirmation(row.row.hospID)}>
-                            <DeleteIcon size={15} />
-                        </IconButton>}
+                <Box sx={{ display: 'flex' }}>
+                    <IconButton className='updateBtn' size="small" onClick={() => handleEdit(row.row.hospID)}>
+                        <MdOutlineEdit size={15} />
+                    </IconButton>
+                    <IconButton className='deleteBtn' size="small" onClick={() => showDeleteConfirmation(row.row.hospID)}>
+                        <DeleteIcon size={15} />
+                    </IconButton>
                 </Box>
             )
-        }
-    ]
+        })
+    }
 
     return (
         <Layout
@@ -429,7 +438,7 @@ export default function Hospital() {
                                 helperText={pinError ? pinErrorMsg : ""}
                             />
 
-                            {!decodedEditHospId && [0, 1, 2].includes(Number(accStat)) &&
+                            {!decodedEditHospId && canCreate &&
                                 <Button
                                     variant="contained"
                                     sx={{ width: '2rem', textTransform: 'none' }}
@@ -438,7 +447,7 @@ export default function Hospital() {
                                     Create
                                 </Button>
                             }
-                            {decodedEditHospId && [0, 2].includes(Number(accStat)) &&
+                            {decodedEditHospId && canModify &&
                                 <Button
                                     variant="contained"
                                     sx={{ width: '2rem', textTransform: 'none' }}

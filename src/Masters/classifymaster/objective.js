@@ -47,6 +47,11 @@ export default function Objective() {
     const objLabel = masterPanel["OBJE"] || "Objective";
     usePageTitle(objLabel || "Objective")
 
+    // Number(null) is 0, so check for null first
+    const hasAccStat = accStat !== null
+    const canCreate = hasAccStat && [0, 1, 2].includes(Number(accStat))
+    const canModify = hasAccStat && [0, 2].includes(Number(accStat))
+
     useEffect(() => {
         const loadMasterPanel = async () => {
             const data = await getMasterPanel();
@@ -228,22 +233,26 @@ export default function Objective() {
         { field: "si_no", headerName: "#", filterable: true, sortable: true },
         { field: "call_obj", headerName: objLabel, filterable: true, sortable: true },
         { field: "obj_remark", headerName: "Remark", filterable: true, sortable: true },
-        {
-            field: "action", headerName: "Action", filterable: false,
+    ]
+
+    if (canModify) {
+        columns.push({
+            field: "action",
+            headerName: "Action",
+            filterable: false,
+            sortable: false,
             renderCell: (row) => (
                 <>
-                    {[0, 2].includes(Number(accStat)) &&
-                        <IconButton className='updateBtn' size="small" onClick={() => handleEdit(row.row.objID)}>
-                            <MdOutlineEdit size={15} />
-                        </IconButton>}
-                    {[0, 2].includes(Number(accStat)) &&
-                        <IconButton className='deleteBtn' size="small" onClick={() => showDeleteConfirmation(row.row.objID)}>
-                            <DeleteIcon size={15} />
-                        </IconButton>}
+                    <IconButton className='updateBtn' size="small" onClick={() => handleEdit(row.row.objID)}>
+                        <MdOutlineEdit size={15} />
+                    </IconButton>
+                    <IconButton className='deleteBtn' size="small" onClick={() => showDeleteConfirmation(row.row.objID)}>
+                        <DeleteIcon size={15} />
+                    </IconButton>
                 </>
             )
-        }
-    ]
+        })
+    }
 
     return (
         <Layout
@@ -300,7 +309,7 @@ export default function Objective() {
                                 minRows={2}
                             />
 
-                            {!decodedEditObjId && [0, 1, 2].includes(Number(accStat)) &&
+                            {!decodedEditObjId && canCreate &&
                                 <Button
                                     variant="contained"
                                     sx={{ width: '2rem', textTransform: 'none' }}
@@ -309,7 +318,7 @@ export default function Objective() {
                                     Create
                                 </Button>
                             }
-                            {decodedEditObjId && [0, 2].includes(Number(accStat)) &&
+                            {decodedEditObjId && canModify &&
                                 <Button
                                     variant="contained"
                                     sx={{ width: '2rem', textTransform: 'none' }}
