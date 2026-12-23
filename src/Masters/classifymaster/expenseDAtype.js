@@ -53,6 +53,11 @@ export default function ExpenseDaType() {
     const daLabel = masterPanel["EDAT"] || "Expense DA Type";
     usePageTitle(daLabel)
 
+    // Number(null) is 0, so check for null first
+    const hasAccStat = accStat !== null
+    const canCreate = hasAccStat && [0, 1, 2].includes(Number(accStat))
+    const canModify = hasAccStat && [0, 2].includes(Number(accStat))
+
     useEffect(() => {
         const loadMasterPanel = async () => {
             const data = await getMasterPanel();
@@ -274,22 +279,26 @@ export default function ExpenseDaType() {
         { field: "user_type_name", headerName: "User Type", filterable: true, sortable: true },
         { field: "da_type", headerName: "DA Type", filterable: true, sortable: true },
         { field: "da_val", headerName: "DA Value", filterable: true, sortable: true },
-        {
-            field: "action", headerName: "Action", filterable: false,
+    ]
+
+    if (canModify) {
+        columns.push({
+            field: "action",
+            headerName: "Action",
+            filterable: false,
+            sortable: false,
             renderCell: (row) => (
                 <>
-                    {[0, 2].includes(Number(accStat)) &&
-                        <IconButton className='updateBtn' size="small" onClick={() => handleEdit(row.row.daID)}>
-                            <MdOutlineEdit size={15} />
-                        </IconButton>}
-                    {[0, 2].includes(Number(accStat)) &&
-                        <IconButton className='deleteBtn' size="small" onClick={() => showDeleteConfirmation(row.row.daID)}>
-                            <DeleteIcon size={15} />
-                        </IconButton>}
+                    <IconButton className='updateBtn' size="small" onClick={() => handleEdit(row.row.daID)}>
+                        <MdOutlineEdit size={15} />
+                    </IconButton>
+                    <IconButton className='deleteBtn' size="small" onClick={() => showDeleteConfirmation(row.row.daID)}>
+                        <DeleteIcon size={15} />
+                    </IconButton>
                 </>
             )
-        }
-    ]
+        })
+    }
 
     return (
         <Layout
@@ -358,7 +367,7 @@ export default function ExpenseDaType() {
                                 helperText={daError ? daErrorMsg : ""}
                             />
 
-                           <TextField
+                            <TextField
                                 label="DA Value"
                                 size="small"
                                 placeholder="Enter DA Value"
@@ -373,7 +382,7 @@ export default function ExpenseDaType() {
                                 inputProps={{ inputMode: "decimal" }}
                             />
 
-                            {!decodedEditDaId && [0, 1, 2].includes(Number(accStat)) &&
+                            {!decodedEditDaId && canCreate &&
                                 <Button
                                     variant="contained"
                                     sx={{ width: '2rem', textTransform: 'none' }}
@@ -382,7 +391,7 @@ export default function ExpenseDaType() {
                                     Submit
                                 </Button>
                             }
-                            {decodedEditDaId && [0, 2].includes(Number(accStat)) &&
+                            {decodedEditDaId && canModify &&
                                 <Button
                                     variant="contained"
                                     sx={{ width: '2rem', textTransform: 'none' }}

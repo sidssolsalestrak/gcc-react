@@ -188,6 +188,7 @@ const PrincipleSupplier = () => {
                 main_id: decodedId,
                 prod_main_code: formData.code,
                 prod_main_name: formData.name,
+                HDNprod_main_code: original.code,
                 HDNprod_main_name: original.name
             }
             const res = await axios.post("/UpdatePrincipleSupplier", payload)

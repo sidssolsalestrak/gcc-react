@@ -90,6 +90,17 @@ const toIdArray = (value) =>
         .map(Number)
         .filter(Boolean);
 
+const sameIds = (a, b) =>
+    a.length === b.length && a.every((id) => b.map(Number).includes(Number(id)));
+
+const isSameForm = (a, b) =>
+    Number(a.type) === Number(b.type) &&
+    Number(a.range) === Number(b.range) &&
+    a.title.trim() === b.title.trim() &&
+    sameIds(a.Buisnessunit, b.Buisnessunit) &&
+    sameIds(a.region, b.region) &&
+    sameIds(a.team, b.team);
+
 function SubPreviewImage({ src, name, stamp }) {
     const [failed, setFailed] = useState(false);
 
@@ -158,6 +169,14 @@ function AddNewDetailingMRT() {
     const [mapEditOrd, setMapEditOrd] = useState(null);
     const [mapForm, setMapForm] = useState(emptyMapForm);
     const [mapErrors, setMapErrors] = useState(emptyMapErrors);
+    const [originalForm, setOriginalForm] = useState(null);
+    const [originalMap, setOriginalMap] = useState(null);
+
+    const isMapChanged =
+        mapForm.map_id === 0 ||
+        ["cat", "sub", "rep", "sort"].some(
+            (key) => Number(mapForm[key]) !== Number(originalMap?.[key])
+        );
 
     const [subList, setSubList] = useState([]);
     const [subLoading, setSubLoading] = useState(false);
@@ -218,6 +237,11 @@ function AddNewDetailingMRT() {
         team: [],
         file: null
     });
+
+    const isFormChanged =
+        decodedId === 0 ||
+        !!form.file ||
+        (originalForm !== null && !isSameForm(form, originalForm));
 
     const typeKey = getTypeKey(form.type, doctypeoptions);
 
@@ -328,24 +352,34 @@ function AddNewDetailingMRT() {
                     doc_cat_sub_id: mapForm.sub,
                     rep_form_id: mode === 1 ? mapForm.rep : 0
                 });
+                console.log("map sort order response",response)
                 const options = Array.isArray(response.data.data) ? response.data.data : [];
                 setMapSortOptions(options);
+                console.log("saved ord:", mapEditOrd, "map_id:", mapForm.map_id);
+                console.table(options);
                 if (mapEditOrd !== null) {
-                    const target = Number(mapEditOrd) - 1.0001;
-                    const match = options.find(
-                        (o) =>
-                            Number(o.id) !== Number(mapForm.map_id) &&
-                            Math.abs(Number(o.ord_id) - target) < 0.00005
-                    );
-                    if (match) setMapForm((prev) => ({ ...prev, sort: Number(match.id) }));
-                    setMapEditOrd(null);
+                // 1. the row's own entry
+                const own = options.find((o) => Number(o.id) === Number(mapForm.map_id));
+
+                // 2. otherwise, the closest entry before it
+                const previous = options
+                    .filter((o) => Number(o.ord_id) < Number(mapEditOrd))
+                    .sort((a, b) => Number(b.ord_id) - Number(a.ord_id))[0];
+
+                const match = own || previous;
+
+                if (match) {
+                    setMapForm((prev) => ({ ...prev, sort: Number(match.id) }));
+                    setOriginalMap((prev) => prev && { ...prev, sort: Number(match.id) });
                 }
+                setMapEditOrd(null);
+            }
             } catch (err) {
                 console.log("sort order err", err);
             }
         };
         fetchSort();
-    }, [mapForm.sub, mapForm.rep, mapOpen]);
+    }, [mapForm.sub, mapForm.rep, mapOpen, mapEditOrd]);
 
     // Returns the document type id of the loaded row (or null if nothing was loaded),
     // so callers can act on the fresh type instead of the stale `form.type` in their closure.
@@ -368,7 +402,7 @@ function AddNewDetailingMRT() {
 
             const loadedType = Number(row.doc_type_id) || 0;
 
-            setForm({
+            const loadedForm = {
                 type: loadedType,
                 Buisnessunit: toIdArray(row.cat_id),
                 range: Number(row.subcat_id) || 0,
@@ -376,7 +410,9 @@ function AddNewDetailingMRT() {
                 region: toIdArray(row.reg_id),
                 team,
                 file: null
-            });
+            };
+            setForm(loadedForm);
+            setOriginalForm(loadedForm);
             setHiddenZip(row.file_path || "");
             setStoredPdfName(row.file_name || "");
             setStoredFolder(row.folder_name || "");
@@ -660,15 +696,18 @@ function AddNewDetailingMRT() {
     };
 
     const handleMapEdit = (row) => {
-        setMapErrors(emptyMapErrors);
-        setMapEditOrd(row.ord_id !== null && row.ord_id !== undefined ? row.ord_id : null);
-        setMapForm({
+        console.log("handleMap edit passes",row)
+        const values = {
             map_id: Number(row.map_id) || 0,
             cat: Number(row.doc_cat_id) || 0,
             sub: Number(row.doc_cat_sub_id) || 0,
             rep: Number(row.rep_form_id) || 0,
             sort: -1
-        });
+        };
+        setMapErrors(emptyMapErrors);
+        setMapEditOrd(row.ord_id ?? null);
+        setMapForm(values);
+        setOriginalMap(values);
     };
 
     const handleMapSave = () => {
@@ -767,14 +806,12 @@ function AddNewDetailingMRT() {
                     <div className="editBtn actionBtn">
                         <FaEdit style={{ cursor: "pointer" }} onClick={() => handleMapEdit(row)} />
                     </div>
-                    {Number(userType) === 2 && (
-                        <div className="dltBtn actionBtn">
+                    <div className="dltBtn actionBtn">
                             <FaTrash
                                 style={{ cursor: "pointer", color: "red" }}
                                 onClick={() => showMapDeleteConfirmation(row)}
                             />
-                        </div>
-                    )}
+                    </div>
                 </div>
             )
         }
@@ -1090,6 +1127,7 @@ function AddNewDetailingMRT() {
         {
             field: "sub_img",
             headerName: "Preview Image",
+            
             renderCell: ({ row }) => (
                 <SubPreviewImage src={row.sub_img} name={row.sub_name} stamp={imgStamp} />
             )
@@ -1099,20 +1137,18 @@ function AddNewDetailingMRT() {
             headerName: "Action",
             renderCell: ({ row }) => (
                 <div style={{ display: "flex", gap: 12 }}>
-                    <div className="actionBtn">
+                    {/* <div className="actionBtn">
                         <FaEye style={{ cursor: "pointer" }} onClick={() => openPageView(row)} />
-                    </div>
+                    </div> */}
                     <div className="editBtn actionBtn">
                         <FaEdit style={{ cursor: "pointer" }} onClick={() => openSubUpload(row)} />
                     </div>
-                    {Number(userType) === 2 && (
-                        <div className="dltBtn actionBtn">
+                    <div className="dltBtn actionBtn">
                             <FaTrash
                                 style={{ cursor: "pointer", color: "red" }}
                                 onClick={() => showSubDeleteConfirmation(row)}
                             />
-                        </div>
-                    )}
+                    </div>
                 </div>
             )
         }
@@ -1483,7 +1519,7 @@ function AddNewDetailingMRT() {
 
                     <Grid size={{ xs: 12 }}>
                         <Box sx={{ display: "flex", flexDirection: "row", gap: 2 }}>
-                            <Button size="small" variant="contained" onClick={handleSubmit}>
+                            <Button size="small" variant="contained" disabled={!isFormChanged || modifyLoading} onClick={handleSubmit}>
                                 {decodedId > 0 ? "Update" : "Add"}
                             </Button>
                             {decodedId > 0 && (
@@ -1816,7 +1852,7 @@ function AddNewDetailingMRT() {
                                     </Button>
                                 ) : (
                                     <>
-                                        <Button size="small" variant="contained" color="warning" disabled={modifyLoading} onClick={handleMapSave}>
+                                        <Button size="small" variant="contained" color="warning" disabled={modifyLoading || !isMapChanged} onClick={handleMapSave}>
                                             Update
                                         </Button>
                                         <Button

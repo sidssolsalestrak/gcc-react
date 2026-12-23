@@ -215,9 +215,15 @@ export default function EventMap() {
     const columns = [
         { field: "si_no", headerName: "#", filterable: true, sortable: true },
         { field: "user_name", headerName: `${userLabel.toUpperCase()} TYPE`, filterable: true, sortable: true },
-        {
-            field: "action", headerName: "Action", filterable: false,
-            renderCell: (row) => canModify && (
+    ]
+
+    if (canModify) {
+        columns.push({
+            field: "action",
+            headerName: "Action",
+            filterable: false,
+            sortable: false,
+            renderCell: (row) => (
                 <>
                     <IconButton className='updateBtn' size="small" onClick={() => {
                         setUserTypeError(false)
@@ -239,8 +245,8 @@ export default function EventMap() {
                     </IconButton>
                 </>
             )
-        }
-    ]
+        })
+    }
 
     return (
         <Layout

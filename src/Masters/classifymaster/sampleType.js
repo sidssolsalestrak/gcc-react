@@ -46,6 +46,11 @@ export default function SampleType() {
     const sampleLabel = masterPanel["STYP"] || "Sample Type";
     usePageTitle(sampleLabel || "Sample Type")
 
+    // Number(null) is 0, so check for null first
+    const hasAccStat = accStat !== null
+    const canCreate = hasAccStat && [0, 1, 2].includes(Number(accStat))
+    const canModify = hasAccStat && [0, 2].includes(Number(accStat))
+
     useEffect(() => {
         const loadMasterPanel = async () => {
             const data = await getMasterPanel();
@@ -225,22 +230,26 @@ export default function SampleType() {
     const columns = [
         { field: "si_no", headerName: "#", filterable: true, sortable: true },
         { field: "sample_type", headerName: sampleLabel, filterable: true, sortable: true },
-        {
-            field: "action", headerName: "Action", filterable: false,
+    ]
+
+    if (canModify) {
+        columns.push({
+            field: "action",
+            headerName: "Action",
+            filterable: false,
+            sortable: false,
             renderCell: (row) => (
                 <>
-                    {[0, 2].includes(Number(accStat)) &&
-                        <IconButton className='updateBtn' size="small" onClick={() => handleEdit(row.row.sampleID)}>
-                            <MdOutlineEdit size={15} />
-                        </IconButton>}
-                    {[0, 2].includes(Number(accStat)) &&
-                        <IconButton className='deleteBtn' size="small" onClick={() => showDeleteConfirmation(row.row.sampleID)}>
-                            <DeleteIcon size={15} />
-                        </IconButton>}
+                    <IconButton className='updateBtn' size="small" onClick={() => handleEdit(row.row.sampleID)}>
+                        <MdOutlineEdit size={15} />
+                    </IconButton>
+                    <IconButton className='deleteBtn' size="small" onClick={() => showDeleteConfirmation(row.row.sampleID)}>
+                        <DeleteIcon size={15} />
+                    </IconButton>
                 </>
             )
-        }
-    ]
+        })
+    }
 
     return (
         <Layout
@@ -287,7 +296,7 @@ export default function SampleType() {
                                 helperText={sampleError ? sampleErrorMsg : ""}
                             />
 
-                            {!decodedEditSampleId && [0, 1, 2].includes(Number(accStat)) &&
+                            {!decodedEditSampleId && canCreate &&
                                 <Button
                                     variant="contained"
                                     sx={{ width: '2rem', textTransform: 'none' }}
@@ -296,7 +305,7 @@ export default function SampleType() {
                                     Create
                                 </Button>
                             }
-                            {decodedEditSampleId && [0, 2].includes(Number(accStat)) &&
+                            {decodedEditSampleId && canModify &&
                                 <Button
                                     variant="contained"
                                     sx={{ width: '2rem', textTransform: 'none' }}
