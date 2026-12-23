@@ -391,7 +391,7 @@ const Stockist = () => {
         <Layout breadcrumb={[
             { label: "Home", path: "/" },
             { label: "Master", path: location.pathname },
-            { label: "Main", path: location.pathname },
+            { label: "Master Classification", path: location.pathname },
             { label: stkLabel },
         ]}>
             <Box sx={{ backgroundColor: 'white', m: 2, borderRadius: '6px', minHeight: '30vh', width: { lg: '97%', md: '97%', sm: '90%', xs: '90%' } }}>

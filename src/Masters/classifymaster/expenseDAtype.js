@@ -305,6 +305,7 @@ export default function ExpenseDaType() {
             breadcrumb={[
                 { label: "Home", path: "/" },
                 { label: "Masters", path: "/Masters/expdatype" },
+                 { label: "Master Classification", path: "/Masters/expdatype" },
                 { label: daLabel, path: location.pathname },
             ]}>
             <Box

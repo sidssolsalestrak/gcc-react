@@ -312,6 +312,7 @@ export default function CompetitorMappingMaster() {
             breadcrumb={[
                 { label: "Home", path: "/" },
                 { label: "Masters", path: "/masters/compMap" },
+                 { label: "Account Profile", path: "/masters/compMap" },
                 { label: pageLabel, path: location.pathname },
             ]}>
             <Box

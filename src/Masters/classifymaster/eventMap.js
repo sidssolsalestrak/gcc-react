@@ -253,6 +253,7 @@ export default function EventMap() {
             breadcrumb={[
                 { label: "Home", path: "/" },
                 { label: "Master", path: '/masters/mapevent' },
+                { label: "Master Classification", path: '/masters/mapevent' },
                 { label: mapLabel, path: '/masters/mapevent' },
             ]}
         >

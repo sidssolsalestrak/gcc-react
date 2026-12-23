@@ -253,6 +253,7 @@ export default function ObjectiveMap() {
             breadcrumb={[
                 { label: "Home", path: "/" },
                 { label: "Master", path: '/masters/objectiveMap' },
+                 { label: "Master Classification", path: '/masters/objectiveMap' },
                 { label: mapLabel, path: '/masters/objectiveMap' },
             ]}
         >

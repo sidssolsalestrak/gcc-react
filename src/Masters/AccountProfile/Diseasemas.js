@@ -241,6 +241,7 @@ export default function DiseaseMas() {
             breadcrumb={[
                 { label: "Home", path: "/" },
                 { label: "Master", path: "/masters/disease" },
+                 { label: "Account Profile", path: "/masters/disease" },
                 { label: diseaseLabel, path: location.pathname },
             ]}>
             <Box

@@ -263,6 +263,7 @@ export default function Event() {
             breadcrumb={[
                 { label: "Home", path: "/" },
                 { label: "Master", path: "/masters/event" },
+                 { label: "Master Classification", path: "/masters/event" },
                 { label: eventLabel, path: location.pathname },
             ]}>
             <Box

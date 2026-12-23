@@ -238,6 +238,7 @@ export default function SocialType() {
             breadcrumb={[
                 { label: "Home", path: "/" },
                 { label: "Master", path: "/masters/social" },
+                 { label: "Account Profile", path: "/masters/social" },
                 { label: socialLabel, path: location.pathname },
             ]}>
             <Box

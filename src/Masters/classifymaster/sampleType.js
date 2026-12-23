@@ -256,6 +256,7 @@ export default function SampleType() {
             breadcrumb={[
                 { label: "Home", path: "/" },
                 { label: "Master", path: "/masters/sampleType" },
+                 { label: "Master Classification", path: "/masters/sampleType" },
                 { label: sampleLabel, path: location.pathname },
             ]}>
             <Box

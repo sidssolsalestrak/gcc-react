@@ -335,6 +335,7 @@ export default function Hospital() {
             breadcrumb={[
                 { label: "Home", path: "/" },
                 { label: "Master", path: "/masters/hospital" },
+                 { label: "Master Classification", path: "/masters/hospital" },
                 { label: hospLabel, path: location.pathname },
             ]}>
             <Box

@@ -347,7 +347,7 @@ const ProductCategory = () => {
         <Layout breadcrumb={[
             { label: "Home", path: "/" },
             { label: "Master", path: location.pathname },
-            { label: "Main", path: location.pathname },
+            { label: "Geographical", path: location.pathname },
             { label: "City" },
         ]}>
             <Box

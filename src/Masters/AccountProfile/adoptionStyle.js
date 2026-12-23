@@ -240,6 +240,7 @@ export default function AdoptionStyle() {
             breadcrumb={[
                 { label: "Home", path: "/" },
                 { label: "Master", path: "/masters/adoptionStyle" },
+                { label: "Account Profile", path: "/masters/adoptionStyle" },
                 { label: adoptionLabel, path: location.pathname },
             ]}>
             <Box

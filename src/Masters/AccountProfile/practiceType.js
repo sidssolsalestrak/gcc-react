@@ -245,6 +245,7 @@ export default function PracticeType() {
             breadcrumb={[
                 { label: "Home", path: "/" },
                 { label: "Master", path: "/masters/practiceType" },
+                { label: "Account Profile", path: "/masters/practiceType" },
                 { label: practiceLabel, path: location.pathname },
             ]}>
             <Box

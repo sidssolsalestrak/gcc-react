@@ -248,6 +248,7 @@ export default function PromotionalOffers() {
             breadcrumb={[
                 { label: "Home", path: "/" },
                 { label: "Masters", path: "/masters/mer" },
+                 { label: "Master Classification", path: "/masters/mer" },
                 { label: merLabel, path: location.pathname },
             ]}>
             <Box
