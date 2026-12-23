@@ -9,6 +9,9 @@ import AddIcon from "@mui/icons-material/Add";
 import RemoveIcon from "@mui/icons-material/Remove";
 import VisibilityIcon from "@mui/icons-material/Visibility";
 import { MdOutlineEdit } from "react-icons/md";
+import { FaImage } from "react-icons/fa";
+import { FaFilePdf } from "react-icons/fa6";
+import { BiSolidFileHtml } from "react-icons/bi";
 import axios from "../../services/api";
 import { useNavigate, useParams } from "react-router-dom";
 import useToast from "../../utils/useToast";
@@ -22,6 +25,20 @@ const MAX_DEPTH = 2;      // renderTree only draws group > range > sub range 2
 const MRT_CAT_ID = 6;     // group 6 uses the MRT upload pages
 
 const safeDecode = (v) => { try { return v ? atob(v) : "0"; } catch { return "0"; } };
+
+// icon shown on a document row, based on its type; unknown types keep the eye
+const getDocIcon = (type) => {
+    switch (String(type || "").trim().toLowerCase()) {
+        case "html":
+            return <BiSolidFileHtml size={20} />;
+        case "image":
+            return <FaImage size={18} />;
+        case "pdf":
+            return <FaFilePdf size={18} color="red" />;
+        default:
+            return <VisibilityIcon fontSize="small" />;
+    }
+};
 
 // document display order; a missing ds_ord_id goes last
 const ordValue = (d) => {
@@ -261,11 +278,10 @@ const EDetailing = () => {
                             }}>
                                 <Typography sx={{ fontSize: 14 }}>
                                     {d.doc_title}
-                                    {d.doc_type_name && <Typography component="span" sx={{ ml: 1, fontSize: 12, color: "#666" }}>({d.doc_type_name})</Typography>}
                                 </Typography>
                                 <Box>
-                                    <IconButton size="small" onClick={() => openDoc(d)}>
-                                        <VisibilityIcon fontSize="small" />
+                                    <IconButton size="small" title="Preview" onClick={() => openDoc(d)}>
+                                        {getDocIcon(d.doc_type_name)}
                                     </IconButton>
                                 </Box>
                             </Box>
