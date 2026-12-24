@@ -83,7 +83,6 @@ const resolveFileUrl = (path) => {
     return `${base}/${value.replace(/^\/+/, "")}`;
 };
 
-// Turns "1,3" (or a single number) into [1, 3]
 const toIdArray = (value) =>
     String(value ?? "")
         .split(",")
@@ -124,7 +123,8 @@ function AddNewDetailingMRT() {
 
     const isMrt = location.pathname.toLowerCase().includes("mrt");
     const mode = isMrt ? 2 : 1;
-    const listPath = isMrt ? "/detailing/add_det_mrt" : "/detailing/add_det";
+    const listPath = isMrt ? "detailing/add_det_mrt" : "detailing/add_det";
+    const list2path = isMrt ? "/detailing/add_det_mrt" : "/detailing/add_det";
     const formPath = isMrt ? "/detailing/add_new_detailing_mrt" : "/detailing/add_new_detailing";
     let decodedId = 0;
     try {
@@ -132,6 +132,28 @@ function AddNewDetailingMRT() {
     } catch (err) {
         decodedId = 0;
     }
+
+    const [accStat, setAccStat] = useState(null);
+    const hasStat = (allowed) => accStat !== null && allowed.includes(Number(accStat));
+    const canAdd = hasStat([0, 1, 2]);
+    const canModify = hasStat([0, 2]);
+
+    useEffect(() => {
+        const resolveAccStat = async () => {
+            setAccStat(null);
+            try {
+                const res = await api.post("/getAccStat", { menu_url: listPath});
+                const stat = res.data?.data?.acc_stat;
+                if (stat !== null && stat !== undefined) {
+                    localStorage.setItem("acc_stat", stat);
+                    setAccStat(String(stat));
+                }
+            } catch (err) {
+                console.log(err);
+            }
+        };
+        resolveAccStat();
+    }, [listPath]);
 
     const previewTriggered = useRef(false);
 
@@ -243,8 +265,6 @@ function AddNewDetailingMRT() {
 
                 setMapSortOptions(options);
 
-                // When editing an existing mapping, select its own row in the
-                // dropdown once the options for its category and report form load.
                 if (
                     mapForm.map_id > 0 &&
                     Number(mapForm.sort) === -1 &&
@@ -423,10 +443,8 @@ function AddNewDetailingMRT() {
                 console.log("saved ord:", mapEditOrd, "map_id:", mapForm.map_id);
                 console.table(options);
                 if (mapEditOrd !== null) {
-                // 1. the row's own entry
                 const own = options.find((o) => Number(o.id) === Number(mapForm.map_id));
 
-                // 2. otherwise, the closest entry before it
                 const previous = options
                     .filter((o) => Number(o.ord_id) < Number(mapEditOrd))
                     .sort((a, b) => Number(b.ord_id) - Number(a.ord_id))[0];
@@ -446,8 +464,6 @@ function AddNewDetailingMRT() {
         fetchSort();
     }, [mapForm.sub, mapForm.rep, mapOpen, mapEditOrd]);
 
-    // Returns the document type id of the loaded row (or null if nothing was loaded),
-    // so callers can act on the fresh type instead of the stale `form.type` in their closure.
     const fetchEditData = async () => {
         try {
             const response = await api.post("/doctypedetbyId", { id: decodedId, doc_type_id: 0 });
@@ -626,8 +642,6 @@ function AddNewDetailingMRT() {
             if (response.data.status === 200) {
                 toast.success(response.data.message);
                 if (decodedId > 0) {
-                    // Update: decodedId / form.type don't change, so the
-                    // [decodedId, form.type] effects won't re-run. Refetch explicitly.
                     if (fileInputRef.current) fileInputRef.current.value = "";
                     const newType = await fetchEditData();
                     if (Number(newType) === 1) {
@@ -688,7 +702,7 @@ function AddNewDetailingMRT() {
             const response = await api.post("/delete_edet", { user_id: decodedId });
             if (response.data.status === 200) {
                 toast.success(response.data.message);
-                navigate(listPath);
+                navigate(list2path);
             } else {
                 toast.error(response.data.message);
             }
@@ -747,11 +761,11 @@ function AddNewDetailingMRT() {
     };
 
     useEffect(() => {
-        if (location.state?.openMap && decodedId > 0) {
-            handleMapview();
+        if (location.state?.openMap && decodedId > 0 && accStat !== null) {
+            if (canAdd) handleMapview();
             navigate(location.pathname, { replace: true, state: null });
         }
-    }, [location.state?.openMap, decodedId]);
+    }, [location.state?.openMap, decodedId, accStat]);
 
     const handleCloseMap = () => {
         setMapOpen(false);
@@ -819,7 +833,7 @@ function AddNewDetailingMRT() {
                     }
                 } catch (err) {
                     console.log("map save err", err);
-                    toast.error("Unable to Map. Please Contact Admin!!");
+                    toast.error("something went wrong. Try again!!");
                 } finally {
                     setModifyLoading(false);
                     closeConfirmationDialog();
@@ -852,7 +866,7 @@ function AddNewDetailingMRT() {
                     }
                 } catch (err) {
                     console.log("map delete err", err);
-                    toast.error("Unable to Delete. Please Contact Admin!!");
+                    toast.error("something went wrong. Try again!!");
                 } finally {
                     setModifyLoading(false);
                     closeConfirmationDialog();
@@ -865,7 +879,7 @@ function AddNewDetailingMRT() {
         { field: "doc_cat_name", headerName: "Category" },
         { field: "doc_sub_name", headerName: "Sub Category" },
         ...(mode === 1 ? [{ field: "rep_desc", headerName: "Report Form" }] : []),
-        {
+        ...(canModify ? [{
             field: "",
             headerName: "Action",
             renderCell: ({ row }) => (
@@ -874,14 +888,14 @@ function AddNewDetailingMRT() {
                         <FaEdit style={{ cursor: "pointer" }} onClick={() => handleMapEdit(row)} />
                     </div>
                     <div className="dltBtn actionBtn">
-                            <FaTrash
-                                style={{ cursor: "pointer", color: "red" }}
-                                onClick={() => showMapDeleteConfirmation(row)}
-                            />
+                        <FaTrash
+                            style={{ cursor: "pointer", color: "red" }}
+                            onClick={() => showMapDeleteConfirmation(row)}
+                        />
                     </div>
                 </div>
             )
-        }
+        }] : [])
     ];
 
     const fetchSubList = async () => {
@@ -933,7 +947,7 @@ function AddNewDetailingMRT() {
             }
         } catch (err) {
             console.log("save pages error", err);
-            toast.error("Unable to Update. Please Contact Admin!!");
+            toast.error("something went wrong.Try again!");
         } finally {
             setModifyLoading(false);
             closeConfirmationDialog();
@@ -982,7 +996,7 @@ function AddNewDetailingMRT() {
                     await fetchTempPages();
                 } catch (err) {
                     console.log("temp delete err", err);
-                    toast.error("Unable to Delete. Please Contact Admin!!");
+                    toast.error("something went wrong. Try again!!");
                 } finally {
                     setModifyLoading(false);
                     closeConfirmationDialog();
@@ -1013,7 +1027,7 @@ function AddNewDetailingMRT() {
                 </span>
             )
         },
-        {
+       {
             field: "",
             headerName: "",
             renderCell: ({ row }) => (
@@ -1120,7 +1134,7 @@ function AddNewDetailingMRT() {
             }
         } catch (err) {
             console.log("sub img upload err", err);
-            toast.error("Unable to " + upd + " Please Contact Admin!!");
+            toast.error("something went wrong. Try again!!");
         } finally {
             setModifyLoading(false);
             closeConfirmationDialog();
@@ -1150,7 +1164,7 @@ function AddNewDetailingMRT() {
             setPreviewOpen(true);
         } catch (err) {
             console.log("view file err", err);
-            toast.error("Unable to View. Please Contact Admin!!");
+            toast.error("something went wrong. Try again!!");
         } finally {
             setModifyLoading(false);
         }
@@ -1194,31 +1208,28 @@ function AddNewDetailingMRT() {
         {
             field: "sub_img",
             headerName: "Preview Image",
-            
+
             renderCell: ({ row }) => (
                 <SubPreviewImage src={row.sub_img} name={row.sub_name} stamp={imgStamp} />
             )
         },
-        {
+        ...(canModify ? [{
             field: "",
             headerName: "Action",
             renderCell: ({ row }) => (
                 <div style={{ display: "flex", gap: 12 }}>
-                    {/* <div className="actionBtn">
-                        <FaEye style={{ cursor: "pointer" }} onClick={() => openPageView(row)} />
-                    </div> */}
                     <div className="editBtn actionBtn">
                         <FaEdit style={{ cursor: "pointer" }} onClick={() => openSubUpload(row)} />
                     </div>
                     <div className="dltBtn actionBtn">
-                            <FaTrash
-                                style={{ cursor: "pointer", color: "red" }}
-                                onClick={() => showSubDeleteConfirmation(row)}
-                            />
+                        <FaTrash
+                            style={{ cursor: "pointer", color: "red" }}
+                            onClick={() => showSubDeleteConfirmation(row)}
+                        />
                     </div>
                 </div>
             )
-        }
+        }] : [])
     ];
 
     const storedFileName = (() => {
@@ -1295,7 +1306,7 @@ function AddNewDetailingMRT() {
             <Box p={2} sx={{ borderRadius: 1 }} display="flex" flexDirection="column" gap={2}>
                 <Box sx={{ display: "flex", flexDirection: "row", justifyContent: "space-between" }}>
                     <h1 className="mainTitle">{previewOnly?'Detailing Master - Document Previews':'Upload Detailing'}</h1>
-                    <Button size="small" variant="contained" onClick={() => navigate(listPath)}>
+                    <Button size="small" variant="contained" onClick={() => navigate(list2path)}>
                         Back
                     </Button>
                 </Box>
@@ -1548,7 +1559,7 @@ function AddNewDetailingMRT() {
                                             URL.revokeObjectURL(blobUrl);
                                         } catch (err) {
                                             console.log("download err", err);
-                                            toast.error("Unable to Download. Please Contact Admin!!");
+                                            toast.error("something went wrong. Try again!!");
                                         } finally {
                                             setModifyLoading(false);
                                         }
@@ -1586,10 +1597,12 @@ function AddNewDetailingMRT() {
 
                     <Grid size={{ xs: 12 }}>
                         <Box sx={{ display: "flex", flexDirection: "row", gap: 2 }}>
-                            <Button size="small" variant="contained" disabled={!isFormChanged || modifyLoading} onClick={handleSubmit}>
-                                {decodedId > 0 ? "Update" : "Add"}
-                            </Button>
-                            {decodedId > 0 && (
+                            {(decodedId > 0 ? canModify : canAdd) && (
+                                <Button size="small" variant="contained" disabled={!isFormChanged || modifyLoading} onClick={handleSubmit}>
+                                    {decodedId > 0 ? "Update" : "Add"}
+                                </Button>
+                            )}
+                            {decodedId > 0 && canAdd && (
                                 <Button
                                     size="small"
                                     variant="contained"
@@ -1599,7 +1612,7 @@ function AddNewDetailingMRT() {
                                     Map
                                 </Button>
                             )}
-                            {decodedId > 0 && (
+                            {decodedId > 0 && canModify && (
                                 <Button size="small" variant="contained" sx={{ backgroundColor: "red" }} onClick={showDeleteConfirmation}>
                                     Delete
                                 </Button>
@@ -1626,17 +1639,19 @@ function AddNewDetailingMRT() {
                         data={pageGroups}
                         columns={tempPageColumns}
                     />
-                    <Box>
-                        <Button
-                            size="small"
-                            variant="contained"
-                            color="success"
-                            disabled={modifyLoading}
-                            onClick={showAddPagesConfirmation}
-                        >
-                            Add
-                        </Button>
-                    </Box>
+                    {canAdd && (
+                        <Box>
+                            <Button
+                                size="small"
+                                variant="contained"
+                                color="success"
+                                disabled={modifyLoading}
+                                onClick={showAddPagesConfirmation}
+                            >
+                                Add
+                            </Button>
+                        </Box>
+                    )}
                 </Box>
             )}
 
@@ -1763,11 +1778,6 @@ function AddNewDetailingMRT() {
                             {subImgError}
                         </Typography>
                     )}
-                    {/* {subImgSuccess && (
-                        <Typography sx={{ color: "green", fontSize: "9px", mt: 0.5 }}>
-                            {subImgSuccess}
-                        </Typography>
-                    )} */}
                 </DialogContent>
                 <DialogActions>
                     <Button variant="contained" disabled={modifyLoading} onClick={handleSubImgClick}>
@@ -1920,14 +1930,18 @@ function AddNewDetailingMRT() {
                         <Grid size={12}>
                             <Box sx={{ display: "flex", gap: 2 }}>
                                 {mapForm.map_id === 0 ? (
-                                    <Button size="small" variant="contained" color="success" disabled={modifyLoading} onClick={handleMapSave}>
-                                        Add
-                                    </Button>
+                                    canAdd && (
+                                        <Button size="small" variant="contained" color="success" disabled={modifyLoading} onClick={handleMapSave}>
+                                            Add
+                                        </Button>
+                                    )
                                 ) : (
                                     <>
-                                        <Button size="small" variant="contained" color="warning" disabled={modifyLoading || !isMapChanged} onClick={handleMapSave}>
-                                            Update
-                                        </Button>
+                                        {canModify && (
+                                            <Button size="small" variant="contained" color="warning" disabled={modifyLoading || !isMapChanged} onClick={handleMapSave}>
+                                                Update
+                                            </Button>
+                                        )}
                                         <Button
                                             size="small"
                                             variant="contained"

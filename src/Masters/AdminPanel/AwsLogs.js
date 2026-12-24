@@ -229,6 +229,7 @@ export default function AwsLogs() {
         { label: masterPanel["AWLG"] || "AWS Log", path: location.pathname }
         ]}>
             <Box sx={{ backgroundColor: 'white', pt: 2, minHeight: '30vh', pl: 3 }}>
+                <Box sx={{display:'flex',flexDirection:'column'}}>
                 <Box>
                     <h1 className="mainTitle" >Process List</h1>
                 </Box>
@@ -308,6 +309,7 @@ export default function AwsLogs() {
                         </Select>
                     </FormControl>
                     <Button variant="contained" onClick={() => handleSubmit()}>Load</Button>
+                </Box>
                 </Box>
                 <Box sx={{ mt: 2, mr: 2 }}>
                     <DataTable columns={columns} data={allAwsLogsData} loading={loading} />
