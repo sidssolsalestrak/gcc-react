@@ -40,6 +40,7 @@ function UploadDetailingList() {
   const mode = isMrt ? 2 : 1;
   const formPath = isMrt ? "/detailing/add_new_detailing_mrt" : "/detailing/add_new_detailing";
   const listPath = isMrt ? "/detailing/add_det_mrt" : "/detailing/add_det";
+  const list2path = isMrt ? "detailing/add_det_mrt" : "detailing/add_det";
 
   let doctypeSel = 0;
   try {
@@ -47,6 +48,28 @@ function UploadDetailingList() {
   } catch (err) {
     doctypeSel = 0;
   }
+
+  const [accStat, setAccStat] = useState(null);
+  const hasStat = (allowed) => accStat !== null && allowed.includes(Number(accStat));
+  const canAdd = hasStat([0, 1, 2]);
+  const canModify = hasStat([0, 2]);
+
+  useEffect(() => {
+    const resolveAccStat = async () => {
+      setAccStat(null);
+      try {
+        const res = await api.post("/getAccStat", { menu_url: list2path });
+        const stat = res.data?.data?.acc_stat;
+        if (stat !== null && stat !== undefined) {
+          localStorage.setItem("acc_stat", stat);
+          setAccStat(String(stat));
+        }
+      } catch (err) {
+        console.log(err);
+      }
+    };
+    resolveAccStat();
+  }, [listPath]);
 
   const [userType, setUserType] = useState(null);
   const [doctypeoptions, setDoctypeOptions] = useState([]);
@@ -347,7 +370,7 @@ function UploadDetailingList() {
           }
         } catch (err) {
           console.log("map save err", err);
-          toast.error("Unable to Map. Please Contact Admin!!");
+          toast.error("something went wrong. Try again!!");
         } finally {
           setModifyLoading(false);
           closeConfirmationDialog();
@@ -381,7 +404,7 @@ function UploadDetailingList() {
           }
         } catch (err) {
           console.log("map delete err", err);
-          toast.error("Unable to Delete. Please Contact Admin!!");
+          toast.error("something went wrong. Try again!!");
         } finally {
           setModifyLoading(false);
           closeConfirmationDialog();
@@ -394,7 +417,7 @@ function UploadDetailingList() {
     { field: "doc_cat_name", headerName: "Category" },
     { field: "doc_sub_name", headerName: "Sub Category" },
     ...(mode === 1 ? [{ field: "rep_desc", headerName: "Report Form" }] : []),
-    {
+    ...(canModify ? [{
       field: "",
       headerName: "Action",
       renderCell: ({ row }) => (
@@ -402,21 +425,27 @@ function UploadDetailingList() {
           <div className="editBtn actionBtn">
             <FaEdit style={{ cursor: "pointer" }} onClick={() => handleMapEdit(row)} />
           </div>
-            <div className="dltBtn actionBtn">
-              <FaTrash
-                style={{ cursor: "pointer", color: "red" }}
-                onClick={() => showMapDeleteConfirmation(row)}
-              />
-            </div>
+          <div className="dltBtn actionBtn">
+            <FaTrash
+              style={{ cursor: "pointer", color: "red" }}
+              onClick={() => showMapDeleteConfirmation(row)}
+            />
+          </div>
         </div>
       )
-    }
+    }] : [])
   ];
 
   const columns = [
     { field: "sl", headerName: "" },
     { field: "doc_title", headerName: "Title" },
-    { field: "sub_name", headerName: "Range" },
+    { field: "sub_name", 
+      headerName: "Range",
+      width:200,
+      renderCell:(params)=>(
+        <Typography>{params.row.sub_name}</Typography>
+      )
+    },
     { field: "doc_name", headerName: "Type" },
     { field: "bu_name", headerName: "Business Unit" },
     { field: "reg_name", headerName: "Region" },
@@ -426,7 +455,7 @@ function UploadDetailingList() {
       renderCell: (params) => <Typography sx={{ wordWrap: "wrap" }}>{params.row.team}</Typography>,
       width: 150
     },
-    {
+    ...(canAdd ? [{
       field: "",
       headerName: "Map",
       renderCell: ({ row }) => (
@@ -438,8 +467,8 @@ function UploadDetailingList() {
           )}
         </Box>
       )
-    },
-    {
+    }] : []),
+    ...(canModify ? [{
       field: "",
       headerName: "Action",
       renderCell: ({ row }) => (
@@ -447,15 +476,15 @@ function UploadDetailingList() {
           <div className="editBtn actionBtn">
             <FaEdit style={{ cursor: "pointer" }} onClick={() => handleEdit(row)} />
           </div>
-            <div className="dltBtn actionBtn">
-              <FaTrash
-                style={{ cursor: "pointer", color: "red" }}
-                onClick={() => showDeleteConfirmation(row)}
-              />
-            </div>
+          <div className="dltBtn actionBtn">
+            <FaTrash
+              style={{ cursor: "pointer", color: "red" }}
+              onClick={() => showDeleteConfirmation(row)}
+            />
+          </div>
         </div>
       )
-    }
+    }] : [])
   ];
 
   usePageTitle(isMrt?'Upload New MRT':'Upload New Detailing')
@@ -471,9 +500,11 @@ function UploadDetailingList() {
       <Box p={2} sx={{ borderRadius: 1 }} display="flex" flexDirection="column" gap={2}>
         <Box sx={{ display: "flex", flexDirection: "row", justifyContent: "space-between" }}>
           <h1 className="mainTitle">Upload Detailing</h1>
-          <Button size="small" variant="contained" onClick={() => navigate(formPath)}>
-            Upload New Detailing
-          </Button>
+          {canAdd && (
+            <Button size="small" variant="contained" onClick={() => navigate(formPath)}>
+              Upload New Detailing
+            </Button>
+          )}
         </Box>
 
         <Grid
@@ -623,14 +654,18 @@ function UploadDetailingList() {
             <Grid size={12}>
               <Box sx={{ display: "flex", gap: 2 }}>
                 {mapForm.map_id === 0 ? (
-                  <Button size="small" variant="contained" color="success" disabled={modifyLoading} onClick={handleMapSave}>
-                    Add
-                  </Button>
+                  canAdd && (
+                    <Button size="small" variant="contained" color="success" disabled={modifyLoading} onClick={handleMapSave}>
+                      Add
+                    </Button>
+                  )
                 ) : (
                   <>
-                    <Button size="small" variant="contained" color="warning" disabled={modifyLoading || !isMapChanged} onClick={handleMapSave}>
-                      Update
-                    </Button>
+                    {canModify && (
+                      <Button size="small" variant="contained" color="warning" disabled={modifyLoading || !isMapChanged} onClick={handleMapSave}>
+                        Update
+                      </Button>
+                    )}
                     <Button
                       size="small"
                       variant="contained"
