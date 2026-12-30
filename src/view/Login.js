@@ -17,7 +17,7 @@ import { QRCodeCanvas } from "qrcode.react";
 import { MdOutlineQrCodeScanner } from "react-icons/md";
 import api from "../services/api";
 import { useNavigate } from "react-router-dom";
-import SalesTrekimg from "../assets/kc.png";
+import SalesTrekimg from "../assets/salestrakimg.png";
 import otpIcon from "../assets/otp_icon.png";
 import useToast from "../utils/useToast";
 import usePageTitle from "../services/usePageTitle";
@@ -396,7 +396,7 @@ function Login() {
           component="img"
           src={SalesTrekimg}
           alt="logo"
-          sx={{ height: 40, mb: 2, pl: 5 }}
+          sx={{ height: 50, mb: 1, pl: 0 }}
         />
 
         {/* 🔹 TITLE */}
